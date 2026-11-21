@@ -1,0 +1,8 @@
+.venv/
+.delegate/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+tools/dbg_*.py
+.out/

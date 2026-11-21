@@ -1,0 +1,11 @@
+[aesp.evaluators]
+inline_status = aesp.evaluate.evaluators:InlineStatusEvaluator
+
+[aesp.exporters]
+json_export = aesp.export.json_export:JsonExporter
+
+[aesp.providers]
+mock = aesp.providers.builtin.mock:MockProvider
+
+[console_scripts]
+aesp = aesp.cli:main

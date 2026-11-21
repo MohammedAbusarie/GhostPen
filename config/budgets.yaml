@@ -1,0 +1,12 @@
+# Budgets: hierarchical caps. Most restrictive wins (SPEC-00 §4).
+# Units: words | tokens | requests | cost. `hard_stop: true` refuses; false warns only.
+default:
+  job_max: {value: 20000, unit: words, hard_stop: true}
+  request_max: {value: 2500, unit: words, hard_stop: true}
+
+scope: account
+budgets:
+  acc_example:
+    daily: {value: 50000, unit: words, hard_stop: true}
+    monthly: {value: 400000, unit: words, hard_stop: true}
+    cost_monthly: {value: 25.0, unit: cost, hard_stop: true}

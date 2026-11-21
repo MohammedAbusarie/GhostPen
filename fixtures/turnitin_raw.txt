@@ -1,0 +1,965 @@
+                    Page 1 of 16 - Cover Page                  Submission ID trn:oid:::1:3685105069
+
+
+
+
+paper_a_v5_humanized_opus.pdf
+      Universidad de Piura
+
+
+
+
+Document Details
+
+Submission ID
+
+trn:oid:::1:3685105069                          14 Pages
+
+
+Submission Date                                 10,048 Words
+
+Nov 20, 2026, 2:34 PM GMT-5
+                                                54,673 Characters
+
+Download Date
+
+Nov 20, 2026, 2:38 PM GMT-5
+
+
+File Name
+
+paper_a_v5_humanized_opus.pdf
+
+
+File Size
+
+1.2 MB
+
+
+
+
+                    Page 1 of 16 - Cover Page                  Submission ID trn:oid:::1:3685105069
+                         Page 2 of 16 - AI Writing Overview                                                                                             Submission ID trn:oid:::1:3685105069
+
+
+
+
+27% detected as AI                                                                                 Caution: Review required.
+
+The percentage indicates the combined amount of likely AI-generated text as                        It is essential to understand the limitations of AI detection before making decisions
+well as likely AI-generated text that was also likely revised by AI.                               about a student’s work. We encourage you to learn more about Turnitin’s AI detection
+                                                                                                   capabilities before using the tool.
+
+
+
+
+     26 AI-generated 27%
+     Likely generated or likely generated and revised by AI.
+
+
+
+
+Disclaimer
+Our AI writing assessment is designed to help educators identify text that might be prepared by a generative AI tool. Our AI writing assessment may not always be accurate (it may misidentify
+writing that is likely human generated as AI generated and likely AI generated as human generated) so it should not be used as the sole basis for adverse actions against a student. It takes
+further scrutiny and human judgment in conjunction with an organization's application of its specific academic policies to determine whether any academic misconduct has occurred.
+
+
+
+
+                         Page 2 of 16 - AI Writing Overview                                                                                             Submission ID trn:oid:::1:3685105069
+                   Page 3 of 16 - AI Writing Submission                                                                              Submission ID trn:oid:::1:3685105069
+
+
+
+
+          Multi-Branch Visibility-Guided Distillation for
+                Occluded Person Re-Identification
+                             Mohammed Abusarie Fouad1iD, Hanaa M. Hamza2iD, and Khalid M. Hosny2,*iD
+             1
+              Department of Computer Engineering, Faculty of Engineering Technology, ElSewedy University of Technology, Cairo, Egypt (e-mail:
+                                                               mohamed.abusarie@sut.edu.eg)
+                  2
+                    Department of Information Technology, Faculty of Computers and Informatics, Zagazig University, Zagazig 44519, Egypt
+                                            *
+                                              Corresponding author: Khalid M. Hosny (e-mail: k_hosny@zu.edu.eg)
+
+Abstract—When another person or an object hides part of a pedestrian, re-identification accuracy drops, and in a transformer the hidden region
+also contaminates self-attention across the patch tokens. Current methods handle this in one of three ways. Some run a pose or parsing detector
+at test time, some train with flat noise masks whose edges look nothing like real occluders, and some supervise part features on clean images
+only, so the part branches are never calibrated for occlusion. We propose Multi-Branch Visibility-Guided Distillation Network (MB-VDNet),
+which keeps a single Vision Transformer (ViT)-B/16 backbone at test time and starts from pedestrian-domain Pedestrian Foundation (PF)
+weights. During training, Multi-Stream Occlusion Simulation (MOS) constructs clean, cropped, and realistically occluded views using offline
+segmentation masks and real-pixel cut-outs to provide dense token-visibility supervision. Dynamic Visibility-Aware Aggregation (DVA)
+introduces a lightweight token head that injects logarithmic key bias into both parallel copies of the final transformer block, paired with a token-
+aligned gate aggregating 4 shuffled partition branches on the clean path. Direct identity and cross-camera triplet training of occluded partitions
+via Occluded-Stream Part Supervision (OPS), one-way clean-to-occluded alignment via Cross-Stream Self-Distillation (CSD), and camera-aware
+Cross-Camera Metric Learning (CCML) optimize all branches while keeping inference a single forward pass. On Occluded-Duke, MB-VDNet
+achieves 71.89% mean average precision (mAP) and 78.37% Rank-1, the highest mAP among the compared methods and +8.30 mAP over the
+reproduced baseline. It also reaches 86.7% / 91.0% (mAP / Rank-1) on P-DukeMTMC-reID, 94.4% / 97.45% on Market-1501, 88.6% / 94.5%
+on DukeMTMC-reID, and 80.5% / 91.4% on MSMT17, at 2.527 ms per image.
+Index Terms—Occluded person re-identification, Vision Transformer, visibility-guided attention, self-distillation, multi-branch feature
+learning, cross-camera metric learning.
+
+                              I. INTRODUCTION                                       through dual-branch receptive fields and adaptive part graphs,
+   Person re-identification (Re-ID) is the task of finding the                      respectively. Their spatial pooling and fixed kernels still
+same pedestrian again in images taken by different, non-                            struggle, though, when one large obstacle covers a contiguous
+overlapping cameras, a problem that comes up constantly in                          region. Vision Transformer (ViT) backbones [4], [5] help
+surveillance and public-safety systems [1]. In real camera                          because self-attention links all patch tokens, and the shuffled
+networks, people are often partly hidden behind other                               Jigsaw Patch Module (JPM) branches each see a different mix
+pedestrians or street furniture such as sign boards and poles.                      of tokens. Yet the attention keys are not weighted, so occluder
+Body parts go missing, the foreground fills with clutter, and                       tokens flow straight into the class token. Part branches, in
+retrieval accuracy falls (Fig. 1). A holistic crop still shows the                  addition, are usually supervised on clean images only, which
+whole body; an occluded query does not, so the model has to                         leaves them poorly calibrated once occluded tokens dominate.
+rely on whatever identity evidence is left intact and ignore the                       Looking more closely at existing occluded Re-ID methods
+rest.                                                                               (Section II-D), we see three related gaps. Pose- and parsing-
+   Occlusion hurts both the global and the local parts of a                         guided methods [6]-[8] need an external detector at inference
+conventional Re-ID representation. Convolutional multi-                             time. Augmentation pipelines that paste flat noise rectangles [9]
+branch models such as OAD-OSNet [2] and graph-based                                 or synthetic masks [10] produce unrealistic occluder boundaries
+models such as ARG-Net [3] make local features more robust,                         and give no dense, patch-level visibility target. Feature-
+
+
+
+
+Fig. 1. (a) Occluded-Duke queries in which a sign board or another pedestrian hides part of the target. (b) The training views that Multi-Stream Occlusion Simulation
+(MOS) builds from one identity: the clean view 𝑥𝑐 , the cropped view 𝑥𝑝 , and the occluded view 𝑥𝑜 , which carries either a noise box or a real segmented cut-out.
+Faces are blurred.
+
+
+                   Page 3 of 16 - AI Writing Submission                                                                              Submission ID trn:oid:::1:3685105069
+               Page 4 of 16 - AI Writing Submission                                                           Submission ID trn:oid:::1:3685105069
+
+
+
+completion transformers [11]-[13] add reconstruction decoders         ablations, qualitative results, and computational cost; and
+or gallery-dependent recovery at test time, and they still leave      Section V concludes the paper.
+the occluded partition features without direct supervision.
+   To bridge these gaps without adding inference-time streams                                II. RELATED WORK
+or external detectors, we propose Multi-Branch Visibility-
+Guided Distillation Network (MB-VDNet). Our core insight is           A. Transformer-Based Person Re-Identification
+that an occluded pedestrian image requires direct discriminative         ViT [4] backbones have largely replaced convolutional ones
+supervision on its own partition tokens, learned token- and part-     in person re-identification (Re-ID), mainly because multi-head
+level visibility weights that suppress occluded regions inside        self-attention can relate any patch to any other, however far
+self-attention and feature fusion, and one-way (stop-gradient)        apart they are. He et al. [5] built TransReID as a pure-
+feature transfer from an unoccluded clean teacher. Grounded by        transformer baseline around overlapping patch tokenization,
+Pedestrian Foundation (PF) initialization from PersonViT [14]         camera Side Information Embedding (SIE), and the JPM (its
+pretrained on LUPerson [15], MB-VDNet generates three                 sliding-window DeiT-B/16 TransReID* variant achieves
+views per training sample (𝑥 𝑐 , 𝑥 𝑝 , and 𝑥 𝑜 ) using offline Mask   58.1% mAP and 66.4% Rank-1 on Occluded-Duke alongside
+R-CNN [16] target masks and real-pixel cut-outs. During               88.4% mAP on Market-1501 and 66.2% mAP on MSMT17).
+training, Dynamic Visibility-Aware Aggregation (DVA)                  Because generic ImageNet pretraining encodes object-level
+supervises a lightweight token visibility head to bias attention      priors rather than human body geometry, self-supervised
+keys in both parallel copies of the final transformer block while     pretraining on large-scale unlabeled pedestrian crops in
+training a partition gate on occluded branches. Concurrently,         LUPerson [15] and PersonViT [14] equips transformer layers
+Occluded-Stream Part Supervision (OPS) optimizes identity             with pedestrian-specific representations prior to fine-tuning.
+and metric objectives on the occluded partitions themselves,             Several recent IEEE studies extend transformer Re-ID
+one-way Cross-Stream Self-Distillation (CSD) aligns occluded          through multi-token aggregation or vision-language alignment.
+global and part embeddings to stop-gradient clean teachers, and       OAT [17] uses several class tokens: an approximated Second-
+Cross-Camera Metric Learning (CCML) plus Stream                       Order Attention (SOA) captures higher-order correlations
+Consistency (SC) tie the views together: cross-camera positives       between parts, and Entropy Guided Fusion (EGF) gives less
+in the triplet loss and cosine consistency between the global         weight to uncertain tokens. SCING [18] starts from Contrastive
+streams. Test-time retrieval runs only the single clean branch.       Language-Image Pre-training (CLIP) and, instead of heavy
+   The main contributions of this work are summarized as              adapters, uses Selective Visual Prompt Fusion (SVIP); it reports
+follows:                                                              63.4% mAP and 71.1% Rank-1 on Occluded-Duke. THCB-Net
+  • Realistic occlusion simulation with token visibility              [19] mixes shallow convolutional features with multi-scale
+      grounding: We introduce MOS, which uses offline,                transformer semantics guided by text, and SGFNet [20] derives
+      training-only instance segmentation to composite realistic      region-specific text prompts for each sample from segmentation
+      pedestrian and object occluders and derives continuous          cues to sharpen hard local features. Better global context does
+      patch-level visibility targets from the same masks, at zero     not, by itself, solve occlusion: vanilla self-attention still mixes
+      test-time segmentation cost.                                    occluder and background tokens into the class representation
+                                                                      when the pedestrian is partly blocked.
+  • Dynamic visibility-aware attention and partition
+      gating: We propose DVA, in which a lightweight token            B. Occluded Person Re-Identification
+      head injects a logarithmic key bias into both parallel final
+      blocks (𝐵glob and 𝐵part ) and a token-aligned gate weights      1) Part and Pose Alignment
+      the shuffled partition branches of the clean stream.               Early occluded Re-ID pipelines rely on external pose
+                                                                      estimators or human parsers to isolate visible body regions.
+  • Occluded-stream part supervision and one-way
+                                                                      PGFA [6] introduced the Occluded-Duke benchmark and used
+      distillation: OPS applies identity and metric objectives
+                                                                      OpenPose keypoints to guide local attention pooling, reaching
+      directly to occluded partition features, and one-way CSD
+                                                                      37.3% mAP and 51.4% Rank-1. PVPM [7] extended pose-
+      aligns occluded global and part embeddings with stop-
+                                                                      guided attention with visible-part graph matching, reporting
+      gradient clean teachers; with camera-aware CCML, these
+                                                                      59.5% mAP and 66.8% Rank-1 on Occluded-REID. Recent
+      objectives account for the largest gains in our ablation.
+                                                                      architectures refine the interaction between parsing and Re-ID:
+  • Strong accuracy with a single-stream test path:                   DROP [8] decouples the two tasks via a Hierarchical Bias-
+      Experiments on three occluded and three holistic                Decoupled Adapter and a Part-aware Compactness Triplet loss
+      benchmarks show that MB-VDNet attains the highest               (63.3% mAP / 76.8% Rank-1 on Occluded-Duke), AOANet
+      Occluded-Duke mAP among the compared methods and                [21] combines an Adaptive Position Extractor guided by
+      strong holistic accuracy, while inference remains one ViT-      keypoints and attention with an Occlusion Awareness Module
+      B/16 pass with no pose estimator, parser, language model,       (70.6% mAP / 81.2% Rank-1 on Occluded-Duke), and
+      or re-ranking.                                                  POANET [22] pairs an Occlusion Detection Network with an
+   The rest of the paper is organized as follows. Section II          anatomical Part Aware Feature Extractor trained on SHHQ-occ.
+reviews transformer-based and occluded Re-ID methods and                 Alignment-free methods remove external keypoint detectors
+explains the three gaps that MB-VDNet targets; Section III then       from inference. MHSA-Net [23] prunes non-key regions
+describes PF, MOS, DVA, OPS, CSD, CCML, and the                       through a multi-head self-attention branch and an attention
+inference pipeline; Section IV reports benchmark comparisons,         competition mechanism (44.8% mAP / 59.7% Rank-1 on
+
+               Page 4 of 16 - AI Writing Submission                                                           Submission ID trn:oid:::1:3685105069
+               Page 5 of 16 - AI Writing Submission                                                           Submission ID trn:oid:::1:3685105069
+
+
+
+Occluded-Duke), whereas DRL-Net [24] disentangles semantic            Completion Consistency and Cross Hard Triplet losses to make
+components using decorrelated transformer queries and                 completed embeddings follow the holistic feature distribution.
+contrast feature learning (50.8% mAP / 65.0% Rank-1).                 Among prompt-tuned models, SCING [18] applies
+External pose estimators suffer from cross-domain errors and          Perturbation-Driven Consistency Alignment between original
+neglect non-body identity traits such as backpacks or handbags        and perturbed cross-modal embeddings, and Dynamic Mosaics
+[21], while alignment-free query decoders lack explicit patch-        [26] keeps a relative-entropy consistency across occlusion
+level visibility grounding.                                           stages. AMFOR [31] refines part features with a teacher-student
+                                                                      self-distillation decoder, while COPE [10] pulls together the
+2) Occlusion Simulation and Augmentation
+                                                                      occluded-region embeddings of images that share the same
+   A cheaper route is to simulate occlusion in the training data,     synthetic Gaussian mask.
+so that no detector is needed at test time. Random Erasing [9]           Enforcing consistency between clean and occluded views
+fills a rectangle with uniform noise; the result has hard straight    inside one shared backbone carries two risks. If gradients are
+edges and flat pixel statistics, which real obstacles rarely have.    not stopped on the clean teacher, distillation can move the clean
+FCFormer [12] builds aligned occluded-holistic training pairs         representation toward the occluded one, which is the opposite
+with Occlusion Instance Augmentation (63.1% mAP / 73.0%               of what is wanted. And if only the global views are aligned
+Rank-1 on Occluded-Duke). DOA [25] proposes Diversity                 while part-level identity and metric losses still see clean images
+Occlusion Simulation (DOS), which places occluders                    alone, the partition weights are never calibrated for heavy
+according to their spatial and semantic relation to the target, and   occlusion. Our design deals with both problems. Distillation
+combines it with multiple class tokens and Interactive Feature        runs one way, from stop-gradient clean teachers to the occluded
+Completion (66.8% mAP / 77.7% Rank-1 on Occluded-Duke).               global and partition branches, and the occluded partitions are
+Dynamic Mosaics [26] adds Spectral-Spatial Attention and              also supervised directly with discriminative losses. Because the
+Joint Saliency Selection to an Adaptive Masking Strategy.             teacher is simply the clean stream with its gradients stopped,
+COPE [10] samples random Gaussian-shaped masks across                 none of this adds anything at test time.
+identities and adds Prompt Background Filling and Prompt
+Similarity Scoring (PSS), reaching 75.4% mAP and 82.1%                D. Comparative Analysis and Research Gaps
+Rank-1 on Occluded-Duke. What simulation does not change is              Table I compares representative methods from the four
+the network itself. The attention keys stay unweighted, and the       families above: pose alignment, occlusion simulation, feature
+occluded images still get no part-level supervision.                  recovery, and consistency learning. One trend stands out. The
+                                                                      strongest recent designs add machinery to the test path:
+3) Visibility Estimation and Feature Recovery
+                                                                      AMFOR [31] runs dedicated decoders to reconstruct masked
+   Feature recovery approaches either estimate visible regions        patches, AOANet [21] extracts keypoint-guided positions,
+or reconstruct missing semantics in embedding space. RFCnet           COPE [10] scores CLIP text prompts, and LDFI [32] inpaints
+[27] inserts Region Feature Completion blocks into a                  features with latent diffusion before hybrid re-ranking. MB-
+convolutional backbone and predicts the features of occluded          VDNet goes the other way. Segmentation, distillation, and
+regions from long-range context (54.5% mAP / 63.9% Rank-1             auxiliary supervision are used only during training, and
+on Occluded-Duke). FRT [11] combines visibility graph                 retrieval needs one backbone pass.
+matching with a recovery transformer that, at inference,                 From this comparison we draw three gaps, and each one
+borrows features from the 𝑘 nearest gallery neighbors (61.3%          shapes a part of MB-VDNet (Section III):
+mAP / 70.7% Rank-1). More recent IEEE transformer designs               • Occlusion synthesis is disconnected from token visibility:
+follow the same idea. MAHATMA [28] adds Mask Information                    Flat noise boxes and synthetic Gaussian masks do not have
+Embedding and Diverse Feature Completion; HGTDR [29]                        the edges of real occluders, and pose- or mask-guided
+pairs a holistic ViT stream with a Semantic Patch Generator and             detectors make inference heavier. We run instance
+Distance-based Feature Recovery; UD-Gaussian [30] couples                   segmentation offline, during training only. MOS can then
+Discrete Haar Wavelet graph attention with per-identity                     paste realistic pedestrian and background-object occluders
+Gaussian memory banks; AMFOR [31] reconstructs masked                       and, from the same masks, derive continuous visibility
+patches via Masked Image Modeling (MIM) on pose-pretrained                  targets on the patch grid, with no segmentation at test time.
+weights (72.1% mAP / 81.7% Rank-1 on Occluded-Duke); and
+                                                                        • Attention keys are unweighted and occluded part branches
+Latent Diffusion-Guided Feature Inpainting (LDFI) [32]
+                                                                            are uncalibrated: Standard multi-branch transformers
+inpaints corrupted embeddings using a latent diffusion de-
+                                                                            treat all patches alike inside self-attention, and they apply
+occluder plus centroid-based Hybrid Re-Ranking. Gallery-
+                                                                            part classification and metric losses to clean images only.
+neighbor recovery [11], closed-set gallery re-ranking [32], and
+                                                                            DVA adds a small token head that injects a logarithmic
+auxiliary prompt-scoring or reconstruction decoders increase
+                                                                            key bias into both parallel final blocks, and OPS
+retrieval cost or require gallery-level assumptions beyond
+                                                                            supervises the occluded parts directly; together they
+single-image matching.
+                                                                            calibrate token attention and partition weights under
+C. Knowledge Distillation and Clean-to-Occluded                             occlusion.
+Consistency                                                             • Clean-to-occluded transfer usually costs retrieval time:
+  Knowledge distillation [33] trains a student to reproduce the             Recovering features from gallery neighbors, closed-set
+representations of a teacher, and the same idea fits clean-to-              hybrid re-ranking, and prompt scoring all need extra
+occluded alignment in Re-ID. FCFormer [12] uses Feature                     computation or gallery context at test time. In our design,
+
+               Page 5 of 16 - AI Writing Submission                                                           Submission ID trn:oid:::1:3685105069
+                   Page 6 of 16 - AI Writing Submission                                                                                Submission ID trn:oid:::1:3685105069
+
+
+
+
+                                                                          TABLE I
+                                        Comparative Summary of Representative Occluded Person Re-Identification Methods
+         Method                       Venue                           Core Idea                         Occlusion Handling                        Test Cost
+ PGFA [6]                          ICCV 2019              Pose‑guided local feature alignment      OpenPose keypoints gate body            ResNet‑50 + OpenPose
+                                                                                                              parts
+ RFCnet [27]                  IEEE TPAMI 2021             Spatial‑temporal region completion    Encoder‑decoder predicts occluded         ResNet‑50 + RFC blocks
+                                                                                                            regions
+ TransReID* [5]                    ICCV 2021                 Pure ViT with SIE and JPM            Shuffled patch branches without           DeiT‑B/16 + sliding
+                                                                                                               gating                            window
+ FRT [11]                        IEEE TIP 2022                Visibility graph + recovery          𝑘-NN gallery features recover             ResNet-50 + 𝑘-NN
+                                                                      transformer                         missing parts                          recovery
+ DRL-Net [24]                  IEEE TMM 2023                 Alignment‑free disentangled            Semantic queries + contrast             ResNet‑50 + decoder
+                                                                    transformer                              learning
+ FCFormer [12]                 IEEE TMM 2024              Feature completion on aligned pairs        Instance aug. + completion           Shared ViT-B + decoder
+                                                                                                            consistency
+ DROP [8]                     IEEE TBIOM 2026                Decoupled Re‑ID and human              Parsing branch + part‑aware            HRNet‑W32 + parsing
+                                                                      parsing                         compactness triplet loss                   branch
+ DOA [25]                     IEEE TCSVT 2026                Multi‑class‑token diversity +       DOS simulation + dual‑constraint         Multi‑token backbone +
+                                                                 feature completion                           loss                         completion module
+ SCING [18]                    IEEE TMM 2026              Selective CLIP cross‑modal tuning       Perturbation consistency + SVIP          CLIP encoder + SVIP
+                                                                                                               gating
+ AMFOR [31]                    IEEE TMM 2026                 MIM patch reconstruction +            Patch‑reconstruction decoder +          ViT-B/16 + fusion and
+                                                                    distillation                     teacher‑student distillation                decoders
+ COPE [10]                        CVPR 2026                 Cross‑identity masks + prompt         Cross‑identity Gaussian masks +        CLIP ViT + text encoder +
+                                                                       scoring                             prompt filling                          PSS
+ MB-VDNet (Ours)                    This work              MOS + DVA + OPS + one-way                 Offline masks + key bias +             Single ViT-B/16 pass
+                                                                    CSD                                   occluded part loss
+TransReID* uses camera side information and sliding-window inference. At test time, AMFOR needs reconstruction decoders and COPE needs CLIP prompt scoring, whereas MB-
+VDNet runs one backbone pass with no external detector, language model, or re-ranking.
+
+      one-way CSD, together with PF initialization and CCML,                          masks, and distillation losses are all dropped, so the test cost is
+      passes stop-gradient clean representations to the occluded                      that of a single-stream ViT pass.
+      global and partition branches during training, and
+                                                                                      B. Pedestrian Foundation Initialization
+      inference stays a single forward pass.
+                                                                                         ImageNet pretraining is object-centric, and its features
+                                                                                      transfer poorly to small, low-resolution pedestrian crops whose
+                            III. METHODOLOGY
+                                                                                      appearance shifts from one camera to the next. PF therefore
+A. Overview                                                                           initializes the shared ViT-B/16 backbone [4] with the weights
+   We present MB-VDNet, a single-backbone occluded person                             of [14], which were pretrained in a self-supervised way on
+re-identification framework built around three training                               LUPerson [15]. Starting from pedestrian data gives the early
+mechanisms: realistic pixel-level occlusion simulation, token-                        attention layers some prior knowledge of body parts before
+and part-level visibility modeling, and asymmetric clean-to-                          occlusion-aware fine-tuning begins.
+occluded feature supervision (Fig. 2). Every training image 𝑥 is                         Tokenization overlaps, as in [5]: each input crop of size 𝐻 ×
+expanded by MOS into a clean view 𝑥 𝑐 , a cropped view 𝑥 𝑝 , and                      𝑊 (256 × 128) is cut into square patches of size 𝑃 = 16 taken
+an occluded view 𝑥 𝑜 . All three views share a single ViT                             with stride 𝑆 = 11. Overlapping patches give a grid of 𝐺ℎ × 𝐺𝑤
+backbone initialized via PF weights.                                                  = 22 × 11 patch tokens (𝑁 = 242), and a learnable class token
+   After the shared encoder blocks, DVA estimates per-token                           in front brings the total to 243 tokens of dimension 𝐷 = 768.
+target visibility logits and injects a logarithmic key bias into two
+parallel copies of the final transformer block: a global block
+𝐵glob and a shared part block 𝐵part . On the clean stream, a
+learned gate weights 𝑀 shuffled token partition features into the
+global representation. On the occluded stream, training is
+different: OPS applies identity and metric losses directly to its
+partition branches, and CSD gives it the clean teacher's global
+and part representations as targets.
+   Throughout training, CCML pulls cross-camera positives
+together and pushes away the hardest negative from any other
+identity, and a global SC term keeps the views consistent.
+Testing is simpler. One image goes through the shared
+backbone, the token visibility head, and the clean-stream
+parallel blocks with their partition gate. Auxiliary views, offline
+                   Page 6 of 16 - AI Writing Submission                                                                                Submission ID trn:oid:::1:3685105069
+                   Page 7 of 16 - AI Writing Submission                                                                              Submission ID trn:oid:::1:3685105069
+
+
+
+
+Fig. 2. Architecture of MB-VDNet. During training, MOS constructs three views (𝑥𝑐 , 𝑥𝑝 , 𝑥𝑜 ) processed by a shared ViT-B/16 backbone with PF initialization.
+DVA injects predicted key bias into both parallel final blocks (𝐵glob and 𝐵part ), fuses weighted clean partition features into 𝑓, and supervises the occluded-stream
+gate and token head. OPS, one-way CSD, CCML, and SC train all branches jointly, whereas inference runs only the blue clean path.
+
+
+   Positional embeddings are bilinearly interpolated to the                         Pedestrians make up 70% of these and other segmented objects
+22 × 11 grid. If camera labels exist, camera SIE [5] scaled by                      the remaining 30%, and one in four of the non-person cut-outs
+𝜆SIE = 3.0 is added to the token sequence; datasets without                         is rendered as a synthetic silhouette band. Pastes onto 𝑥 𝑐 are
+camera annotations simply skip SIE. After the first 𝐿 − 1 = 11                      kept only if the resulting occluder mask 𝑀occ covers 10% to
+transformer blocks (12 heads, per-head dimension 𝑑 = 64), we                        70% of 𝑀tgt for a pedestrian occluder, or 20% to 70% for a non-
+obtain the intermediate token matrix 𝐙 ∈ ℝ(𝑁+1)×𝐷 , which is the                    person object. Pasted cut-outs have their brightness shifted
+input to DVA.                                                                       halfway toward the covered image region and receive a 1-pixel
+                                                                                    feathered boundary. Otherwise (probability 0.3, or if placement
+C. Multi-Stream Occlusion Simulation
+                                                                                    fails after eight attempts), 𝑀occ is a random pixel-noise
+   Random erasing [9] replaces pixels with flat noise rectangles,                   rectangle covering 2% to 40% of the image [9].
+and their texture and straight edges look little like real                             Visible pixel masks are defined as 𝑀tgt for 𝑥 𝑐 and 𝑀tgt ∖
+occluders. MOS instead pairs each training sample 𝑥 with three                      𝑀occ for 𝑥 𝑜 . Adaptive average pooling onto the 22 × 11 patch
+views: a clean view 𝑥 𝑐 , a cropped view 𝑥 𝑝 , and an occluded                      grid yields continuous token-level ground-truth visibility
+view 𝑥 𝑜 . For 𝑥 𝑐 , the image is resized bicubically to 256 × 128                  vectors 𝐭 𝑐 and 𝐭 𝑜 in [0,1]𝑁 . A binary validity flag 𝜂 ∈ {0,1}
+and channel-normalized. It is not flipped horizontally, so it                       indicates whether the offline segmenter isolated a non-trivial
+stays aligned with its segmentation mask.                                           target mask (at least 50 target pixels and strictly smaller than
+   For 𝑥 𝑝 , the resized image is padded by 30 pixels on each side                  the full frame). Representative synthesized occluded examples
+before tensor conversion and normalization, and a random                            and their corresponding token-visibility targets are displayed in
+resized crop with area scale [0.08,1.0] brings it back to                           Fig. 3.
+256 × 128. This view shows the global branch partial framings
+and scale changes; some crops include part of the 30-pixel black                    D. Dynamic Visibility-Aware Aggregation
+border. Generating 𝑥 𝑜 relies on an offline, training-only                             Two things go wrong under occlusion. Self-attention over all
+segmentation pass using Mask R-CNN [16] over training splits                        tokens lets background and occluder textures leak into the class
+only; test images are never segmented.                                              representation, and unweighted part pooling lets corrupted
+   From this offline pass, each training image receives a binary                    regions count as much as clean ones. DVA handles the first
+target-person mask 𝑀tgt (including overlapping carried                              problem with a token visibility head that biases the self-
+accessories such as backpacks or handbags), and non-target                          attention keys, and the second with a partition-level gate that
+detections (confidence ≥ 0.7, area ≥ 3% of source crop) are                         down-weights occluded branches (Fig. 4). Both stay active at
+harvested from Occluded-Duke [6], Market-1501 [34], and                             inference and need nothing beyond the learned weights.
+6,000 MSMT17 [35] training images to form an occluder pool,                            Token Visibility Head and Key Bias. Given the backbone
+which is filtered further when loaded for area (at least 10% for                    patch tokens 𝐙1:𝑁 , a lightweight head comprising layer
+pedestrians and 12% for non-person objects), detector score (at                     normalization (LN, 2 × 768 parameters) and a linear projection
+least 0.70 and 0.85, respectively), solidity (at least 35% and                      (768 + 1 parameters), totaling 2,305 parameters, predicts per-
+55%), and minimum pedestrian height (at least 50% of the                            patch visibility logits 𝐳 ∈ ℝ𝑁 . Log-sigmoid probabilities are
+source crop). With probability 0.7, a real cut-out is drawn.
+
+                   Page 7 of 16 - AI Writing Submission                                                                              Submission ID trn:oid:::1:3685105069
+                   Page 8 of 16 - AI Writing Submission                                                                                Submission ID trn:oid:::1:3685105069
+
+
+
+
+Fig. 3. Examples of MOS on four Occluded-Duke training identities. From left to right, every group shows the clean view 𝑥𝑐 , the cropped view 𝑥𝑝 , the occluded
+view 𝑥𝑜 with a pixel-noise box, and the occluded view 𝑥𝑜 with a real segmented cut-out pasted over the target. Faces are blurred.
+
+
+
+
+Fig. 4. Detail of DVA. (a) The token visibility head (LN + Linear, 2,305 parameters) predicts patch logits 𝐳 supervised against segmentation token target 𝐭 via ℒtok ,
+and maps them to key bias 𝐛 added before softmax in both 𝐵glob and 𝐵part . (b) A shared gate Multi-Layer Perceptron (MLP) computes normalized weights 𝑔        ̂ 𝑚 to
+fuse clean partition features into 𝑓, while occluded-stream logits are supervised by ℒgate against partition visibility targets 𝑣𝑚 .
+
+
+                                                                                                                         1
+clamped at −8 and prepended with a zero bias for the class                                where ℓBCE (𝐳, 𝐭) = − ∑𝑁       [𝑡 log𝜎(𝑧𝑖 ) + (1 − 𝑡𝑖 )log(1 −
+                                                                                                                  𝑁 𝑖=1 𝑖
+token to form 𝐛 ∈ ℝ𝑁+1 :                                                               𝜎(𝑧𝑖 ))] and ℒtok is averaged over samples with 𝜂 = 1.
+                𝐳 = Linear(LN(𝐙1:𝑁 ))                                                     Partition Gate and Clean-Stream Fusion. Parallel global
+                                                            (1)
+            𝑏0 = 0, 𝑏𝑖 = max(log𝜎(𝑧𝑖 ), −8)                                            block 𝐵glob processes the full sequence 𝐙 with 𝐛 to emit global
+   This key bias 𝐛 is broadcast across every query row inside                          token 𝑓𝑔 , while shared part block 𝐵part extracts 𝑀 partition
+scaled dot-product self-attention for both parallel copies of the                      features 𝑓𝑚 (Section III-E). Each 𝑓𝑚 passes through a shared
+final transformer block (𝐵glob and 𝐵part ):                                            gate MLP (LayerNorm(768), Linear(768, 192), ReLU,
+                                              𝐐𝐊 ⊤                                     Linear(192, 1)) to produce a scalar logit whose sigmoid yields
+      Attn(𝐐, 𝐊, 𝐕; 𝐛) = softmax (     + 𝟏𝐛⊤ ) 𝐕        (2)                            𝑔𝑚 . Normalized gate weights 𝑔̂𝑚 aggregate the clean-stream
+                                  √𝑑                                                   part features into the fused global feature 𝑓:
+   Matrices 𝐐, 𝐊, and 𝐕 denote the query, key, and value                                                                          𝑔𝑚
+projections of each attention head. Adding 𝟏𝐛⊤ suppresses                                     𝑔𝑚 = 𝜎(MLPgate (𝑓𝑚 )), 𝑔̂𝑚 = 𝑀                         (4)
+                                                                                                                              ∑𝑗=1 𝑔𝑗 + 𝜖
+occluded patch tokens as attention keys without dropping
+tokens or altering tensor shapes. Clean-view logits 𝐳 𝑐 and                                                                   𝑀
+
+occluded-view logits 𝐳 𝑜 are supervised over a mini-batch of                                                 𝑓 = 𝑓𝑔 + 𝛾 ∑ 𝑔̂𝑚 𝑓𝑚                                 (5)
+size 𝑁b using Binary Cross-Entropy (BCE) loss:                                                                               𝑚=1
+
+                           1
+                                          𝐵                                               Here 𝜖 = 10−6 prevents division by zero and 𝛾 is a learnable
+      ℒtok =                   ∑ 𝜂𝑏 (ℓBCE (𝐳𝑏𝑐 , 𝐭 𝑐𝑏 )                                residual scalar initialized to 0.5. Residual fusion in (5) is
+             max(∑𝐵𝑏=1 𝜂𝑏 , 1)                                               (3)       performed exclusively on the clean stream (and at test time),
+                               𝑏=1
+                      + ℓBCE (𝐳𝑏𝑜 , 𝐭 𝑜𝑏 ))                                            whereas the occluded and cropped streams retain their direct
+                                                                                       global outputs 𝑓 𝑜 and 𝑓 𝑝 .
+
+
+                   Page 8 of 16 - AI Writing Submission                                                                                Submission ID trn:oid:::1:3685105069
+               Page 9 of 16 - AI Writing Submission                                                               Submission ID trn:oid:::1:3685105069
+
+
+
+  Supervising the gate requires varied visibility patterns, so        embeddings [33]. With the cosine distance 𝑑cos (𝑎, 𝑏) = 1 −
+ℒgate is computed on the occluded stream 𝑥 𝑜 . Pre-sigmoid gate       𝑎⊤ 𝑏/(‖𝑎‖2 ‖𝑏‖2 ), CSD averages over the 𝑀 + 1 feature pairs:
+         𝑜
+logits 𝑢𝑚   from occluded partition features 𝑓𝑚𝑜 are trained                           1
+against partition-aligned relative visibility targets 𝑣𝑚 ∈ [0,1]:           ℒCSD =        (𝑑 (𝑓 𝑜 , sg(𝑓))
+                                                                                     𝑀 + 1 cos
+                         ∑𝑖∈𝜋(𝑚) 𝑡𝑖𝑜 + 0.5                                                            𝑀                                     (9)
+          𝑣𝑚 = clamp (                      , 0,1)
+                         ∑𝑖∈𝜋(𝑚) 𝑡𝑖𝑐 + 0.5                                                      + ∑ 𝑑cos (𝑓𝑚𝑜 , sg(𝑓𝑚 )))
+                          𝑀                                   (6)
+                       1              𝑜
+                                                                                                  𝑚=1
+              ℒgate = ∑ ℓBCE (𝑢𝑚        , 𝑣𝑚 )                           The operator sg(⋅) stops gradients on the clean teacher
+                      𝑀
+                            𝑚=1                                       features 𝑓 and 𝑓𝑚 . Keeping this distillation one-way prevents
+   Here 𝜋(𝑚) indexes the exact subset of tokens routed to             synthetic occlusions from pulling clean features toward
+partition 𝑚 after token rearrangement, and adding 0.5 to              corrupted representations while teaching 𝐵glob and 𝐵part to
+numerator and denominator stabilizes targets when a partition         reconstruct target semantics from visible tokens.
+contains few target pixels. Evaluating BCE directly on pre-
+sigmoid logits 𝑢𝑚𝑜
+                   avoids sigmoid saturation and aligns each          G. Cross-Camera Metric Learning
+gate branch with the tokens it actually receives.                        If mini-batches are built by sampling identities uniformly,
+                                                                      two images of the same person often come from the same
+E. Shuffled Token Partitions and Occluded-Stream Part                 camera. Then a model can satisfy the triplet constraint by
+Supervision                                                           matching the background instead of the person. CCML removes
+   Because contiguous spatial splits concentrate local occlusion      this shortcut in two steps. First, a camera-aware identity
+in a single branch, MB-VDNet adopts the shift-and-shuffle             sampler builds each mini-batch of 𝑁b = 32 images (8 identities
+grouping of the JPM [5] to distribute tokens from every body          × 4 instances) around a pivot camera 𝑐 ∗ : every chosen identity
+region across all 𝑀 = 4 partitions. Patch tokens 𝐙1:𝑁 undergo a       contributes 1 to 2 images from 𝑐 ∗ and takes its remaining
+cyclic shift (parameterized by Δ = 5, moving the leading Δ − 1        instances from other cameras.
+patch tokens to the end) and a transpose shuffle across 𝐺𝑠 = 2           Second, within batch metric mining, each anchor 𝑖 selects its
+groups before splitting the first 𝑀 chunks of 𝐿𝑝 = 60 tokens          hardest positive exclusively from cross-camera samples
+each (the first 240 of the 242 shuffled tokens; the last two          𝒫𝑖cam = {𝑗: 𝑦𝑗 = 𝑦𝑖 , 𝑐𝑗 ≠ 𝑐𝑖 } (falling back to all same-identity
+belong to no partition). Applying the identical rearrangement to      samples if none exist in the batch), while mining the hardest
+the patch key biases 𝐛1:𝑁 yields partition-aligned bias vectors       negative across all distinct identities 𝒩𝑖 = {𝑘: 𝑦𝑘 ≠ 𝑦𝑖 }. Using
+𝐛𝑚 , and prepending the class token 𝐙0 feeds each branch              soft-margin batch-hard triplet loss [37], a single embedding
+through shared final block 𝐵part :                                    stream 𝐮 incurs:
+               𝐙̃ = Shuffle𝐺𝑠 (Shift Δ (𝐙1:𝑁 ))                                                1
+                                                                                                 𝐵
+                                                            (7)              cam
+                                                                            ℒtri (𝐮, 𝑦, 𝑐) =     ∑ log (1
+             𝑓𝑚 = 𝐵part ([𝐙0 ; 𝐙̃𝑚 ], [0; 𝐛𝑚 ])0                                               𝐵
+                                                                                                𝑖=1
+   The output class token of 𝐵part is the partition feature 𝑓𝑚 (𝑓𝑚𝑜
+                                                                                                + exp ( max  ‖𝐮𝑖 − 𝐮𝑗 ‖2                   (10)
+on the occluded stream). 𝐵part runs in parallel with 𝐵glob on the                                        cam
+                                                                                                           𝑗∈𝒫𝑖
+shared backbone output 𝐙; it does not come after it.
+   In standard multi-branch training, part-level identity and                                   − min ‖𝐮𝑖 − 𝐮𝑘 ‖2 ))
+                                                                                                  𝑘∈𝒩𝑖
+metric losses are applied only to the clean view, leaving the
+partition weights uncalibrated when occluded tokens dominate.            Applying (10) across the three global streams (𝑓, 𝑓 𝑜 , 𝑓 𝑝 ) and
+OPS resolves this gap by routing every occluded partition             the 𝑀 clean partition features 𝑓𝑚 defines ℒCCML , paired with
+feature 𝑓𝑚𝑜 through the shared part Batch Normalization Neck          cross-entropy identity loss ℒID on their BNNeck-normalized
+                                                            𝑜
+(BNNeck) [36] and linear classifier to obtain logits 𝑠𝑚       , and   classifier logits (𝑠, 𝑠 𝑜 , 𝑠 𝑝 , 𝑠1:𝑀 ):
+optimizing both cross-entropy identity loss ℒCE and cross-                        1
+camera triplet loss:                                                      ℒID = (ℒCE (𝑠, 𝑦) + ℒCE (𝑠 𝑜 , 𝑦) + ℒCE (𝑠 𝑝 , 𝑦))
+                                                                                  6
+                        𝑀
+                1                                                                                      1
+                                                                                                            𝑀                       (11)
+                               𝑜
+        ℒOPS =    ∑ (𝜆ID ℒCE (𝑠𝑚 , 𝑦)                                                            +         ∑ ℒCE (𝑠𝑚 , 𝑦)
+               2𝑀                                             (8)                                    2𝑀
+                      𝑚=1                                                                             𝑚=1
+                                      cam
+                              + 𝜆tri ℒtri (𝑓𝑚𝑜 , 𝑦, 𝑐))
+                                                                                   1 cam                  cam
+   Symbols 𝑦 and 𝑐 denote the ground-truth identity and camera              ℒCCML = (ℒtri (𝑓, 𝑦, 𝑐) + ℒtri    (𝑓 𝑜 , 𝑦, 𝑐)
+                                                                                   6
+index, respectively, and the leading 0.5 factor matches the                                    cam
+                                                                                          + ℒtri   (𝑓 𝑝 , 𝑦, 𝑐))
+clean-stream part-branch scaling.                                                                         𝑀                                (12)
+                                                                                                   1    cam
+F. Cross-Stream Self-Distillation                                                               +    ∑ ℒtri (𝑓𝑚 , 𝑦, 𝑐)
+                                                                                                  2𝑀
+                                                                                                          𝑚=1
+   Besides the direct discriminative losses on 𝑥 𝑜 , CSD pulls the
+occluded stream's features toward the unoccluded teacher, both           When benchmarks lack camera identifiers (such as P-
+for the global embedding and for each of the 𝑀 partition              DukeMTMC-reID), camera-aware sampling, SIE, and cross-
+                                                                      camera positive filtering are disabled, falling back to standard
+                                                                      identity sampling and all-positive mining.
+
+               Page 9 of 16 - AI Writing Submission                                                               Submission ID trn:oid:::1:3685105069
+                  Page 10 of 16 - AI Writing Submission                                                                Submission ID trn:oid:::1:3685105069
+
+
+
+H. Training Objective and Test-Time Inference                                    comparison, this section reports a cumulative ablation of the
+   To enforce global view invariance across clean, cropped, and                  main training components, shows predicted visibility maps and
+occluded inputs, SC penalizes cosine divergence between the                      some retrieval rankings, and measures what the single-stream
+auxiliary global embeddings and the clean fused embedding;                       test path costs.
+unlike CSD, it has no stop-gradient, so its gradients reach both                 A. Datasets
+sides:
+                                                                                    Experiments cover six standard benchmarks whose training,
+            ℒSC = 𝑑cos (𝑓 𝑝 , 𝑓) + 𝑑cos (𝑓 𝑜 , 𝑓)          (13)                  query, and gallery splits are summarized in Table II, with
+   Adding the seven terms gives the full objective, which is                     representative samples shown in Fig. 5. Occluded-Duke [6] is
+optimized end-to-end with Stochastic Gradient Descent (SGD):                     derived from DukeMTMC-reID across 8 cameras by retaining
+  ℒtotal = 𝜆ID ℒID + 𝜆tri ℒCCML + 𝜆SC ℒSC + 𝜆gate ℒgate                          occluded pedestrian crops as queries and mixing occluded and
+                      + 𝜆tok ℒtok + 𝜆OPS ℒOPS              (14)                  unoccluded images across 15,618 training images (702
+                                                                                 identities), 2,210 query images (519 identities), and 17,661
+                      + 𝜆CSD ℒCSD
+                                                                                 gallery images (1,110 identities).
+   In all experiments the loss weights are 𝜆ID = 1.0, 𝜆tri = 1.0,                   P-DukeMTMC-reID [38] provides 12,927 training images
+𝜆SC = 0.5, 𝜆gate = 1.0, 𝜆tok = 1.0, 𝜆OPS = 1.0, and 𝜆CSD = 0.5.                  (665 identities), 2,163 occluded probe images (634 identities),
+Both 𝐵glob and 𝐵part receive gradients from the classification                   and 9,053 whole-body gallery images (634 identities). Because
+and the metric losses, whereas ℒtok and ℒgate are there to                       its distributed filenames carry no camera identifiers, camera
+calibrate the visibility estimates.                                              SIE, camera-aware batch sampling, and cross-camera positive
+   Nothing from MOS is used at inference: there are no extra                     filtering in CCML are disabled on this benchmark, falling back
+views, no offline masks, and no auxiliary losses. Each query or                  to standard identity sampling and all-positive triplet mining;
+gallery image goes once through the shared ViT-B/16                              person cut-outs originating from Occluded-Duke are likewise
+backbone. Inside this pass, the token visibility head predicts 𝐳                 excluded from the occluder pool to prevent identity overlap.
+to form the key bias 𝐛, and the parallel final blocks with the                   Occluded-REID [38] is a test-only mobile-camera dataset with
+clean-stream partition gate produce 𝑓 and 𝑓1:𝑀 . Their                           1,000 occluded probes and 1,000 whole-body gallery images
+concatenation, 𝑀 + 1 embeddings in total, is the final descriptor                spanning 200 identities (no camera labels). Following common
+𝐝 ∈ ℝ3840 :                                                                      practice, models evaluated on Occluded-REID are trained on
+                                                                                 the Market-1501 training identities; occluder cut-outs come
+              𝐝 = [𝑓; 𝑓1 ; … ; 𝑓𝑀 ] ∈ ℝ(𝑀+1)𝐷              (15)
+                                                                                 from the training-split pool of Section III-C, and no Occluded-
+   which is ℓ2 -normalized for cosine distance ranking without                   REID image is used during training.
+re-ranking. Complete training and inference flows are                               Holistic generalization is measured on Market-1501 [34] (6
+summarized in Algorithm 1.                                                       cameras; 12,936 training, 3,368 query, and 19,732 gallery
+ Algorithm 1: MB-VDNet Training Step and Test-Time                               images in the published split), DukeMTMC-reID [39], [40] (8
+ Inference                                                                       cameras; 16,522 training, 2,228 query, and 17,661 gallery
+ 1:    Input: Training batch {(𝑥𝑖 , 𝑦𝑖 , 𝑐𝑖 )}𝐵𝑖=1 from camera-aware sampler;    images), and the large-scale MSMT17 benchmark [35] (15
+       offline masks 𝑀tgt and occluder pool.                                     cameras; 32,621 training, 11,659 query, and 82,161 gallery
+ 2:    Training: Generate views 𝑥𝑐 , 𝑥𝑝 , 𝑥𝑜 via MOS and compute token
+                                                                                 images).
+       targets 𝐭𝑐 , 𝐭𝑜 , and validity 𝜂.
+ 3:        Extract 𝐙 for each view using shared PF-initialized ViT blocks 1
+           to 𝐿 − 1.
+ 4:       Predict visibility logits 𝐳 and key bias 𝐛 via (1); compute ℒtok via
+          (3).
+ 5:       Compute 𝑓𝑔 , 𝑓𝑜 , 𝑓𝑝 via 𝐵glob with key-biased attention (2).
+ 6:       Rearrange tokens into 𝑀 partitions via (7) to obtain 𝑓𝑚 (clean)
+          and 𝑓𝑜𝑚 (occluded) from 𝐵part .
+ 7:       Fuse clean features into 𝑓 via (4)–(5); compute ℒgate on occluded
+          logits via (6).
+ 8:       Evaluate ℒOPS (8), one-way ℒCSD (9), ℒID (11), ℒCCML (12), and
+          ℒSC (13).
+ 9:        Update parameters by minimizing ℒtotal in (14).
+ 10:   Inference: Pass single image 𝑥 through shared backbone, token
+       head (1), 𝐵glob , 𝐵part , and clean fusion (5).
+ 11:      Output ℓ2 -normalized descriptor 𝐝 = [𝑓; 𝑓1 ; … ; 𝑓𝑀 ] (15) for
+          gallery ranking.
+
+
+                  IV. EXPERIMENTAL EVALUATION
+  We now test MB-VDNet on three occluded and three holistic
+person re-identification benchmarks. Besides the benchmark
+
+                  Page 10 of 16 - AI Writing Submission                                                                Submission ID trn:oid:::1:3685105069
+                    Page 11 of 16 - AI Writing Submission                                                                                       Submission ID trn:oid:::1:3685105069
+
+
+
+
+                                                                               TABLE II
+                                           Dataset Statistics for Occluded and Holistic Person Re-Identification Benchmarks.
+                  Dataset                           Type              Train (IDs / Imgs)            Query (IDs / Imgs)            Gallery (IDs / Imgs)             Cameras
+ Occluded-Duke [6]                               Occluded                702 / 15,618                   519 / 2,210                   1,110 / 17,661                   8
+ P-DukeMTMC-reID [38]                            Occluded                665 / 12,927                   634 / 2,163                    634 / 9,053                    —*
+ Occluded-REID [38]                              Occluded                     —†                        200 / 1,000                    200 / 1,000                    —
+ Market-1501 [34]                                 Holistic               751 / 12,936                   750 / 3,368                    750 / 19,732                    6
+ DukeMTMC-reID [39]                               Holistic               702 / 16,522                   702 / 2,228                   1,110 / 17,661                   8
+ MSMT17 [35]                                      Holistic              1,041 / 32,621                3,060 / 11,659                  3,060 / 82,161                  15
+*Distributed P-DukeMTMC-reID filenames carry no camera identifiers, so camera modules are disabled. †Occluded-REID is a test-only dataset evaluated with models trained on Market-
+1501. Published split counts are listed.
+
+
+
+
+Fig. 5. Two samples from each evaluation benchmark: the occluded benchmarks Occluded-Duke, P-DukeMTMC-reID, and Occluded-REID, and the holistic
+benchmarks Market-1501, DukeMTMC-reID, and MSMT17, with faces blurred.
+
+
+                                                                                           R10 89.91%), the highest mAP among all compared methods.
+B. Implementation Details
+                                                                                           Three methods do report a higher R1: AOANet [21] (81.2%),
+   Our MB-VDNet model employs a ViT-B/16 backbone [4]                                      POANET [22] (80.5%), and THCB-Net [19] (80.0%). Their
+initialized from PF weights [14] pretrained on LUPerson [15].                              mAP is lower or not reported, and each relies on something
+Images are resized to 𝐻 × 𝑊 = 256 × 128 pixels, with bicubic                               extra: keypoint-guided position extraction, an auxiliary
+interpolation for training and bilinear interpolation for                                  occlusion detector network, and a text branch on a LUPerson-
+evaluation, and then cut into patches of size 𝑃 = 16 and stride 𝑆                          pretrained Swin-B encoder, in that order. MB-VDNet ranks the
+= 11, which gives 22 × 11 = 242 patch tokens.                                              gallery from one ViT-B/16 pass, with no external cue at test
+   We train for 120 epochs with SGD (momentum 0.9, weight                                  time, and still leads AOANet by +1.29 mAP and THCB-Net by
+decay 0.0001), a base learning rate of 0.0002, and a learning-                             +1.19 mAP. This matters because mAP averages precision over
+rate multiplier of 2 for bias terms. Learning-rate warm-up is                              every true match, not only the first one, so the gain is not limited
+linear over the first 5 epochs, starting from a factor of 0.01; after                      to the top of the ranked list. Against other recent IEEE journal
+that, the rate is multiplied by 0.1 at epochs 40 and 70. Mini-                             methods, the mAP margins are +5.09 over DOA [25] (R1
+batches contain 32 images (8 identities × 4 instances) drawn via                           +0.67), +8.49 over SCING [18] (R1 +7.27), and +8.59 over
+camera-aware sampling.                                                                     DROP [8] (R1 +1.57). Against earlier transformer frameworks
+   Training hyper-parameters follow the shared configuration                               the gap is wider still: +8.79 mAP over FCFormer [12], +10.59
+(with camera modules disabled on P-DukeMTMC-reID): 𝑀 =                                     over FRT [11], and +13.79 over TransReID* [5].
+4 token partitions, 𝜆SIE = 3.0, real-occluder probability 0.7
+(70% pedestrian and 30% other object cut-outs; noise-box
+fallback 2%–40% area), and loss weights 𝜆ID = 1.0, 𝜆tri = 1.0,
+𝜆OPS = 1.0, 𝜆CSD = 0.5, 𝜆SC = 0.5, 𝜆tok = 1.0, and 𝜆gate = 1.0.
+Runs execute in bfloat16 (bf16) mixed precision on a single
+NVIDIA A100 Multi-Instance GPU (MIG 1g.20gb) slice, with
+test batch size 32 (64 on MSMT17). Evaluation reports
+Cumulative Matching Characteristics (CMC) Rank-1 (R1),
+Rank-5 (R5), Rank-10 (R10), and mean Average Precision
+(mAP). Reported MB-VDNet metrics come from the final
+epoch (120) using the 3,840-dimensional L2-normalized
+descriptor 𝐝 without re-ranking.
+C. Benchmark Performance Comparison
+  Table III compares MB-VDNet against published occluded
+person re-identification methods on Occluded-Duke, P-
+DukeMTMC-reID, and Occluded-REID. On Occluded-Duke,
+MB-VDNet reaches 71.89% mAP and 78.37% R1 (R5 87.74%,
+
+                    Page 11 of 16 - AI Writing Submission                                                                                       Submission ID trn:oid:::1:3685105069
+                    Page 12 of 16 - AI Writing Submission                                                                                         Submission ID trn:oid:::1:3685105069
+
+
+
+
+                                                                            TABLE III
+                                                   Comparison on Occluded Person Re-Identification Benchmarks (%).
+        Method                      Venue                    Backbone              Occ‑Duke         Occ‑Duke          P‑Duke        P‑Duke R1        Occ‑REID        Occ‑REID
+                                                                                     mAP               R1              mAP                             mAP              R1
+ PGFA [6]                        ICCV 2019                   ResNet‑50                 37.3            51.4              —               —               —                —
+ PVPM [7]                        CVPR 2020                   ResNet‑50                  —               —               29.4            50.1            59.5             66.8
+ RFCnet [27]                IEEE TPAMI 2021                  ResNet‑50                 54.5            63.9              —               —               —                —
+ TransReID* [5]                  ICCV 2021                   DeiT‑B/16                 58.1            66.4              —               —               —                —
+ FRT [11]                      IEEE TIP 2022            ResNet‑50+Trans.               61.3            70.7              —               —              71.0             80.4
+ DRL-Net [24]                IEEE TMM 2023              ResNet‑50+Trans.               50.8            65.0              —               —               —                —
+ MHSA-Net [23]              IEEE TNNLS 2023                  ResNet‑50                 44.8            59.7             41.1            70.7             —                —
+ FCFormer* [12]              IEEE TMM 2024                     ViT-B                   63.1            73.0             82.5            92.4            85.7             83.6
+ AOANet [21]                IEEE TCSVT 2025                    Swin‑S                  70.6            81.2              —               —              88.8             91.7
+ THCB-Net [19]                IEEE TIFS 2025                  Swin‑B                   70.7            80.0              —               —              84.8             88.9
+ DROP [8]                   IEEE TBIOM 2026                 HRNet‑W32                  63.3            76.8             83.4            93.8             —               94.2
+ SCING [18]                  IEEE TMM 2026                      CLIP                   63.4            71.1             84.4            93.7            90.9             93.8
+ DOA [25]                   IEEE TCSVT 2026                      —                     66.8            77.7              —               —               —                —
+ UD-Gaussian [30]              IEEE TIP 2026                   ViT-B                   62.0            71.7              —               —              80.1             85.8
+ Dynamic Mosaics             IEEE TMM 2026                     ViT-B                   64.5            73.8              —               —              83.8             87.2
+ [26]
+ POANET† [22]               IEEE TBIOM 2026                  ResNet‑50                  —              80.5              —              86.8             —               91.1
+ MB-VDNet (Ours)                    Ours                     ViT-B/16                  71.9            78.4             86.7            91.0            69.7             74.0
+Bold indicates the highest value per column. Compared methods are listed with the scores reported by their authors, without re-ranking where both variants are given; MB-VDNet uses
+no re-ranking. For P-DukeMTMC-reID, MB-VDNet runs without camera IDs; for Occluded-REID, it is trained on Market-1501. *: small-stride sliding-window variant (DeiT-B/16 for
+TransReID). †: variant with an auxiliary occlusion detector network; only R1 is reported.
+
+
+                                                                                TABLE IV
+                                                      Holistic Person Re-Identification Benchmark Comparison (%).
+        Method                      Venue                    Backbone                Market         Market R1       Duke mAP         Duke R1         MSMT17           MSMT17
+                                                                                     mAP                                                              mAP               R1
+ TransReID* [5]                  ICCV 2021                   DeiT‑B/16                 88.4            95.0             81.9            91.1            66.2             84.3
+ FRT [11]                      IEEE TIP 2022            ResNet‑50+Trans.               88.1            95.5             81.7            90.5             —                —
+ FCFormer [12]               IEEE TMM 2024                     ViT-B                   86.8            95.0             78.8            89.7             —                —
+ DROP [8]                   IEEE TBIOM 2026                 HRNet‑W32                  89.5            95.6             84.3            92.8             —                —
+ SCING [18]                  IEEE TMM 2026                      CLIP                   91.0            96.2             83.7            91.3             —                —
+ MB-VDNet (Ours)                    Ours                     ViT-B/16                  94.4            97.5             88.6            94.5            80.5             91.4
+Best values per column are in bold. All MB-VDNet scores are taken at the final epoch (120), without re-ranking. TransReID* is the sliding-window DeiT-B/16 variant, with the numbers
+reported by its authors.
+
+
+   P-DukeMTMC-reID has no camera labels, yet MB-VDNet                                         SCING (91.0% / 96.2%) and FCFormer (86.8% / 95.0%).
+still obtains the highest mAP in the table there: 86.7% with                                  DukeMTMC-reID results reach 88.6% mAP and 94.5% R1 (R5
+91.0% R1 (R5 93.6%, R10 95.2%), ahead of SCING (84.4%)                                        97.1%, R10 97.8%), ahead of DROP (84.3% / 92.8%) and
+and DROP (83.4%). Because Occluded-REID offers no training                                    TransReID* (81.9% / 91.1%). MSMT17 evaluation achieves
+split, MB-VDNet is trained on Market-1501 and applied to it                                   80.5% mAP and 91.4% R1 (R5 95.4%, R10 96.2%),
+without adaptation, reaching 69.7% mAP and 74.0% R1 (R5                                       substantially outperforming TransReID* (66.2% / 84.3%).
+85.4%, R10 89.9%). This is a strict cross-dataset setting: the
+                                                                                              D. Ablation Study
+mobile-camera probes differ in viewpoint, resolution, and
+occluder types from every training image. Published Occluded-                                    Table V reports a cumulative ablation of the main training
+REID results mix this setting with an in-dataset half-split                                   components on Occluded-Duke starting from the two-view
+protocol, which Dynamic Mosaics [26] reports at 89.7% mAP                                     ViT-B/16 baseline with ImageNet initialization and a part gate
+against 83.8% cross-dataset, and several methods in Table III                                 (Row 1: 63.59% mAP / 72.58% R1). Introducing segmented
+do not state which protocol they follow; the Occluded-REID                                    occluder pasting in MOS (Row 2) yields 62.80% mAP and
+columns are therefore indicative rather than strictly                                         72.26% R1 (−0.79 mAP, −0.32 R1). On ImageNet weights,
+comparable.                                                                                   realistic occluders make the training task harder while no
+   Results on holistic benchmarks in Table IV confirm that                                    objective yet exploits them; their value appears once the
+occlusion-aware supervision preserves strong performance on                                   occluded stream is supervised directly, because the pixel-
+unoccluded imagery. Market-1501 evaluation reaches 94.4%                                      derived target masks of MOS supply the visibility targets of
+mAP and 97.45% R1 (R5 99.14%, R10 99.41%), exceeding                                          DVA and the occluded views on which OPS operates (Rows 6
+                                                                                              and 7). Initializing the backbone with pedestrian-pretrained PF
+                    Page 12 of 16 - AI Writing Submission                                                                                         Submission ID trn:oid:::1:3685105069
+                     Page 13 of 16 - AI Writing Submission                                                                                           Submission ID trn:oid:::1:3685105069
+
+
+
+
+                                                                             TABLE V
+                                                  Cumulative Component Ablation of MB-VDNet on Occluded-Duke (%).
+                        Configuration                               Real MOS             PF           CCML              OPS             CSD              mAP                    R1
+ 1. Baseline (two‑view ViT‑B/16, ImageNet)                              —                —              —                —                —              63.59             72.58
+ 2. + Real-pixel MOS                                                     ✓               —              —                —                —              62.80             72.26
+ 3. + PF                                                                 ✓               ✓              —                —                —              66.01             73.03
+ 4. + CCML                                                               ✓               ✓               ✓               —                —              67.02             72.71
+ 5. + CSD only                                                           ✓               ✓               ✓               —                ✓              67.21             73.26
+ 6. + OPS only                                                           ✓               ✓               ✓               ✓                —              71.97             78.01
+ 7. + OPS + CSD (MB-VDNet)                                               ✓               ✓               ✓               ✓                ✓              71.89             78.37
+All variants use 𝑀 = 4 partitions and no re-ranking. Row 1 is taken at epoch 130 of its original schedule and Rows 2–7 at their final epoch (120). Column maxima are in bold.
+
+
+
+
+Fig. 6. Token visibility predicted by MB-VDNet on four occluded Occluded-Duke queries. The right image of each pair shades every token of the 22 × 11 grid in
+green with opacity proportional to its predicted visibility; the bars below give the partition gate values 𝑔𝑚 for 𝑚 = 1, … ,4. Sign boards and occluding pedestrians
+receive low visibility. Faces are blurred.
+
+
+weights (Row 3) raises accuracy by +3.21 mAP and +0.77 R1                                     the same occluder silhouette or background context ahead of
+to 66.01% / 73.03%. Adding CCML (Row 4) further increases                                     the true identity. Integrating DVA key suppression, OPS-
+mAP by +1.01 to 67.02% by mining hard cross-camera                                            trained partition representations, and CSD feature alignment
+positives, with R1 within 0.32 points of Row 3 (72.71%).                                      enables MB-VDNet to return the correct identity in all top-five
+   Rows 5–7 look at the two occluded-stream objectives, each                                  positions for the three queries shown. The cost of this inference
+added on top of Row 4. CSD on its own (Row 5) adds +0.19                                      path is quantified next.
+mAP and +0.55 R1, reaching 67.21% / 73.26% (R5 83.48%,
+                                                                                              F. Complexity and Inference Efficiency
+R10 87.15%). OPS on its own (Row 6) has a much larger effect:
++4.95 mAP and +5.30 R1 over Row 4, for 71.97% mAP and                                            MB-VDNet keeps multi-view augmentation and auxiliary
+78.01% R1 (R5 87.56%, R10 89.91%). With both objectives,                                      supervision inside the training graph, so that regularization
+the complete MB-VDNet (Row 7) also aligns occluded features                                   during training does not raise the deployment cost. Training is
+with clean ones and gains another +0.36 R1, reaching 78.37%,                                  where the extra parameters sit. MOS produces three 256 × 128
+while mAP stays at the Row 6 level (71.89% vs. 71.97%; R5                                     views (𝑥 𝑐 , 𝑥 𝑝 , 𝑥 𝑜 ) of every pedestrian sample, and the training
+87.74%, R10 89.91%). Over the baseline, the total gain is +8.30                               graph also contains auxiliary global classifiers, BNNeck layers,
+mAP and +5.79 R1. In every experiment the partition count is                                  the occluded-stream part branch used by OPS, and the one-way
+𝑀 = 4, as in JPM [5].                                                                         CSD teacher-student alignment, for 104.732 M parameters in
+                                                                                              total.
+E. Qualitative Analysis                                                                          At inference, all auxiliary training views, offline
+   Predicted token-visibility maps on occluded Occluded-Duke                                  segmentation masks, distillation branches, and redundant
+query images are shown in Fig. 6 for MB-VDNet. Alongside                                      stream classifiers are discarded. Each query or gallery image
+each query, the 22 × 11 predicted visibility grid is overlaid on                              passes once through the shared ViT-B/16 backbone, the
+the crop, where stronger shading marks tokens predicted as                                    lightweight token visibility head (2,305 parameters), and the
+visible. Occluding obstacles get low scores from the token head                               parallel final blocks (𝐵glob and 𝐵part ) with clean-stream
+of DVA, so their keys are suppressed through 𝐛, while the                                     partition gating to emit 𝐝 ∈ ℝ3840 . Table VI compares the full
+visible parts of the target keep high scores (Fig. 6).                                        computational profile of the reproduced baseline and MB-
+   Qualitative retrieval rankings in Fig. 7 compare top-5 gallery                             VDNet on a single NVIDIA A100 MIG 1g.20gb slice.
+matches between the baseline and MB-VDNet on challenging                                         Quantitatively, MB-VDNet adds only 0.002 M test-path
+occluded queries. When substantial parts of a pedestrian are                                  parameters (93.087 M to 93.089 M) and 0.001 GFLOPs per
+blocked, the baseline ranks visually similar impostors sharing                                image (47.241 to 47.242 GFLOPs; 23.621 GMACs), reflecting
+
+                     Page 13 of 16 - AI Writing Submission                                                                                           Submission ID trn:oid:::1:3685105069
+                     Page 14 of 16 - AI Writing Submission                                                                                   Submission ID trn:oid:::1:3685105069
+
+
+
+
+Fig. 7. Top-5 retrieval results of the baseline (left) and MB-VDNet (right) for three occluded Occluded-Duke queries. Solid blue frames mark correct matches
+(same identity) and dashed brick frames mark wrong ones. In the first row, the baseline returns the occluding pedestrian, whereas MB-VDNet retrieves the target
+(faces blurred).
+
+
+
+                                                                            TABLE VI
+                                           Computational Complexity and Latency Comparison at 256 × 128 Input Resolution.
+            Method                 Total Params          Test Params       GFLOPs          bf16 b=1 (ms)           bf16 b=32          fp32 b=1 (ms)           fp32 b=32
+                                       (M)                   (M)                                                    (ms/img)                                   (ms/img)
+ Baseline                             104.730                93.087         47.241             7.379                 2.488                25.595                  20.304
+ MB-VDNet                             104.732                93.089         47.242             8.209                 2.527                25.735                  20.324
+Profiled on one NVIDIA A100-SXM4-80GB MIG 1g.20gb slice. Training processes three views per image, whereas test-time inference evaluates a single clean stream.
+
+
+the 2,305-parameter token head and its broadcast key bias over                              On Occluded-Duke, MB-VDNet reaches 71.89% mAP and
+243 tokens. Batched throughput remains virtually unchanged:                              78.37% R1, +8.30 mAP and +5.79 R1 above the reproduced
+at batch size 32, per-image latency changes by +0.039 ms/img                             baseline and the highest mAP among the compared methods,
+in bf16 (2.527 vs. 2.488 ms/img) and +0.020 ms/img in fp32                               and it keeps strong accuracy on P-DukeMTMC-reID, Market-
+(20.324 vs. 20.304 ms/img). Single-image latency shifts by                               1501, DukeMTMC-reID, and MSMT17 with a test path of
++0.830 ms in bf16 and +0.140 ms in fp32. Delivering +8.30%                               93.089 M parameters and 47.242 GFLOPs. The ablation
+mAP and +5.79% Rank-1 improvement on Occluded-Duke for                                   identifies direct supervision of occluded partitions as the main
+about 1.6% extra batched latency (about 11% at batch size 1)                             source of this gain, with one-way distillation and cross-camera
+supports keeping MOS, OPS, and CSD confined to training.                                 mining adding to it at no inference cost.
+                                                                                            Future directions include extending token-level key biasing
+                                V. CONCLUSION                                            and one-way occluded part supervision to video person re-
+   This paper presented MB-VDNet, a single-backbone                                      identification across temporal occlusion sequences,
+framework for occluded person re-identification that suppresses                          incorporating lightweight cross-modal text queries for attribute-
+occluder interference without extra inference streams, external                          aware visibility filtering, and exploring unsupervised domain
+detectors, or test-time re-ranking. Grounded in PF initialization                        adaptation for unseen camera networks without target-domain
+from PersonViT pretrained on LUPerson, MOS pairs each                                    annotations.
+training sample with clean, cropped, and realistically occluded
+views alongside offline segmentation-derived 22 × 11 token-                                                           ACKNOWLEDGMENT
+visibility targets. DVA predicts patch visibility with a                                    The authors gratefully acknowledge the High-Performance
+lightweight token head to suppress occluded keys in both                                 Computing (HPC) service of the Ministry of Higher Education
+parallel copies of the final transformer block (𝐵glob and 𝐵part ),                       and Scientific Research, Egypt (hpc.mohesr.gov.eg), which
+while a token-aligned partition gate weights 𝑀 = 4 shuffled                              provided the computing resources for all experiments reported
+branches on the clean path. Direct discriminative training of                            in this work.
+occluded partitions via OPS, one-way clean-to-occluded feature
+alignment via CSD, camera-aware CCML, and global SC train                                                                  REFERENCES
+all branches cohesively while leaving inference as a single ViT-                         [1] M. A. Fouad, H. M. Hamza, and K. M. Hosny, “A comprehensive survey
+B/16 forward pass.                                                                       on person Re-identification: methods, challenges, and future research
+
+
+                     Page 14 of 16 - AI Writing Submission                                                                                   Submission ID trn:oid:::1:3685105069
+                   Page 15 of 16 - AI Writing Submission                                                                             Submission ID trn:oid:::1:3685105069
+
+
+directions,” Multimedia Tools Appl., vol. 85, no. 3, Art. no. 235, 2026. doi:        Trans. Inf. Forensics Security, vol. 20, pp. 9716-9731, 2025. doi:
+10.1007/s11042-026-21333-3.                                                          10.1109/tifs.2025.3608672.
+[2] M. A. Fouad, H. M. Hamza, M. Fouda, and K. M. Hosny, “OAD-OSNet:                 [21] X. Liu, J. Guo, H. Chen, Q. Miao, Y. Xi, and R. Liu, “Adaptive Occlusion-
+Occlusion-Aware Dual-Branch OSNet for Occluded Person Reidentification,”             Aware Network for Occluded Person Re-Identification,” IEEE Trans. Circuits
+IEEE Internet Things J., vol. 13, no. 18, pp. 42184-42197, 2026. doi:                Syst. Video Technol., vol. 35, no. 5, pp. 5067-5077, 2025. doi:
+10.1109/jiot.2026.3711189.                                                           10.1109/tcsvt.2024.3524555.
+[3] M. A. Fouad, H. M. Hamza, and K. M. Hosny, “ARG-Net: Adaptive                    [22] P. Dutta, P. Jonnalagedda, and B. Bhanu, “POANET: Parts-Based
+Relational Graph Network for occluded person Re-identification,” Appl. Soft          Occlusion Aware Network for Person Re-Identification,” IEEE Trans.
+Comput., vol. 199, Art. no. 115359, 2026. doi: 10.1016/j.asoc.2026.115359.           Biometrics, Behav., Identity Sci., vol. 8, no. 2, pp. 218-231, 2026. doi:
+[4] A. Dosovitskiy et al., “An image is worth 16x16 words: Transformers for          10.1109/tbiom.2025.3641048.
+image recognition at scale,” Proc. Int. Conf. Learn. Represent. (ICLR), 2021.        [23] H. Tan, X. Liu, B. Yin, and X. Li, “MHSA-Net: Multihead Self-Attention
+[5] S. He, H. Luo, P. Wang, F. Wang, H. Li, and W. Jiang, “TransReID:                Network for Occluded Person Re-Identification,” IEEE Trans. Neural Netw.
+Transformer-based Object Re-Identification,” Proc. IEEE/CVF Int. Conf.               Learn. Syst., vol. 34, no. 11, pp. 8210-8224, 2023. doi:
+Comput.      Vis.    (ICCV),    pp.      14993-15002,    2021.    doi:               10.1109/tnnls.2022.3144163.
+10.1109/iccv48922.2021.01474.                                                        [24] M. Jia, X. Cheng, S. Lu, and J. Zhang, “Learning Disentangled
+[6] J. Miao, Y. Wu, P. Liu, Y. Ding, and Y. Yang, “Pose-Guided Feature               Representation Implicitly Via Transformer for Occluded Person Re-
+Alignment for Occluded Person Re-Identification,” Proc. IEEE/CVF Int. Conf.          Identification,” IEEE Trans. Multimedia, vol. 25, pp. 1294-1305, 2023. doi:
+Comput. Vis. (ICCV), pp. 542-551, 2019. doi: 10.1109/iccv.2019.00063.                10.1109/tmm.2022.3141267.
+                                                                                     [25] L. Wang, S. Cheng, A. Du, and Y. Chen, “Diversity Occlusion-Aware
+[7] S. Gao, J. Wang, H. Lu, and Z. Liu, “Pose-Guided Visible Part Matching
+for Occluded Person ReID,” Proc. IEEE/CVF Conf. Comput. Vis. Pattern                 Model for Occluded Person Re-Identification,” IEEE Trans. Circuits Syst.
+Recognit.       (CVPR),       pp.       11741-11749,       2020.      doi:           Video Technol., vol. 36, no. 11, pp. 17064-17078, 2026. doi:
+10.1109/cvpr42600.2020.01176.                                                        10.1109/tcsvt.2026.3720384.
+                                                                                     [26] Y. Li et al., “Dynamic Mosaics: Saliency-Guided Adaptive Masking for
+[8] S. Dou, Y. Tu, Y. Lin, J. Gao, and C. Zhao, “Decouple Re-Identification
+and Human Parsing for Occluded Person Re-Identification,” IEEE Trans.                Occluded Person Re-Identification,” IEEE Trans. Multimedia, vol. 28, pp.
+Biometrics, Behav., Identity Sci., vol. 8, no. 4, pp. 666-677, 2026. doi:            10655-10665, 2026. doi: 10.1109/tmm.2026.3704821.
+10.1109/tbiom.2026.3680760.                                                          [27] R. Hou, B. Ma, H. Chang, X. Gu, S. Shan, and X. Chen, “Feature
+[9] Z. Zhong, L. Zheng, G. Kang, S. Li, and Y. Yang, “Random Erasing Data            Completion for Occluded Person Re-Identification,” IEEE Trans. Pattern Anal.
+Augmentation,” Proc. AAAI Conf. Artif. Intell., vol. 34, no. 7, pp. 13001-           Mach. Intell., 2021. doi: 10.1109/tpami.2021.3079910.
+13008, 2020. doi: 10.1609/aaai.v34i07.7000.                                          [28] G. Zhang, Y. Yang, Y. Zheng, G. Martin, and R. Wang, “Mask-Aware
+                                                                                     Hierarchical Aggregation Transformer for Occluded Person Re-Identification,”
+[10] S. Sun, J. Lin, J. Weng, Z. Liu, S. Li, and Z. Luo, “COPE: Consistent
+occlusion and prompt enhancement network for occluded person re-                     IEEE Trans. Circuits Syst. Video Technol., vol. 35, no. 6, pp. 5821-5832, 2025.
+identification,” Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.                 doi: 10.1109/tcsvt.2025.3531142.
+(CVPR), pp. 11293-11302, 2026.                                                       [29] Z. Li, H. Zhang, L. Zhu, J. Sun, and L. Liu, “Heterogeneous Generative
+                                                                                     Tokens and Distance-Aware Recovery Network for Occluded Person Re-
+[11] B. Xu, L. He, J. Liang, and Z. Sun, “Learning Feature Recovery
+Transformer for Occluded Person Re-Identification,” IEEE Trans. Image                Identification,” IEEE Trans. Circuits Syst. Video Technol., vol. 35, no. 5, pp.
+Process., vol. 31, pp. 4651-4662, 2022. doi: 10.1109/tip.2022.3186759.               5022-5036, 2025. doi: 10.1109/tcsvt.2024.3519312.
+
+[12] T. Wang et al., “Feature Completion Transformer for Occluded Person Re-         [30] Y. Li, Y. Liu, H. Zhang, C. Zhao, Z. Wei, and D. Miao, “UD-Gaussian:
+                                                                                     Uncertainty-Driven Gaussian Modeling for Occluded Person Re-
+Identification,” IEEE Trans. Multimedia, vol. 26, pp. 8529-8542, 2024. doi:
+                                                                                     Identification,” IEEE Trans. Image Process., vol. 35, pp. 2889-2900, 2026. doi:
+10.1109/tmm.2024.3379908.
+                                                                                     10.1109/tip.2026.3672380.
+[13] M. A. Fouad, H. M. Hamza, and K. M. Hosny, “Robust vision transformer-
+based framework for person re-identification through occlusion-aware                 [31] Z. Liu, G. Li, and Y. Tian, “AMFOR: Adaptive Multi-Granularity Fusion
+                                                                                     and Occlusion Reconstruction for Person Re-Identification,” IEEE Trans.
+training,” Multimedia Tools Appl., vol. 85, no. 3, Art. no. 190, 2026. doi:
+                                                                                     Multimedia, vol. 28, pp. 2536-2549, 2026. doi: 10.1109/tmm.2026.3651007.
+10.1007/s11042-026-21267-w.
+[14] B. Hu, X. Wang, and W. Liu, “PersonViT: Large-scale self-supervised             [32] P. Dutta and B. Bhanu, “Latent Diffusion-Guided Feature Inpainting for
+vision transformer for person re-identification,” Mach. Vis. Appl., vol. 36, no.     Occluded Person Re-Identification With Hybrid Re-Ranking,” IEEE Trans.
+                                                                                     Circuits Syst. Video Technol., vol. 36, no. 8, pp. 12531-12544, 2026. doi:
+2, Art. no. 32, 2025. doi: 10.1007/s00138-025-01659-y.
+                                                                                     10.1109/tcsvt.2026.3681512.
+[15] D. Fu et al., “Unsupervised pre-training for person re-identification,” Proc.
+IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), pp. 14745-14754,               [33] G. Hinton, O. Vinyals, and J. Dean, “Distilling the knowledge in a neural
+2021. doi: 10.1109/cvpr46437.2021.01451.                                             network,” arXiv preprint arXiv:1503.02531, 2015.
+
+[16] K. He, G. Gkioxari, P. Dollar, and R. Girshick, “Mask R-CNN,” Proc.             [34] L. Zheng, L. Shen, L. Tian, S. Wang, J. Wang, and Q. Tian, “Scalable
+                                                                                     person re-identification: A benchmark,” Proc. IEEE Int. Conf. Comput. Vis.
+IEEE Int. Conf. Comput. Vis. (ICCV), pp. 2980-2988, 2017. doi:
+                                                                                     (ICCV), pp. 1116-1124, 2015. doi: 10.1109/iccv.2015.133.
+10.1109/iccv.2017.322.
+[17] Y. Li, Y. Liu, H. Zhang, C. Zhao, Z. Wei, and D. Miao, “Occlusion-Aware         [35] L. Wei, S. Zhang, W. Gao, and Q. Tian, “Person transfer GAN to bridge
+Transformer With Second-Order Attention for Person Re-Identification,” IEEE          domain gap for person re-identification,” Proc. IEEE/CVF Conf. Comput. Vis.
+Trans. Image Process., vol. 33, pp. 3200-3211, 2024. doi:                            Pattern Recognit. (CVPR), pp. 79-88, 2018. doi: 10.1109/cvpr.2018.00016.
+10.1109/tip.2024.3393360.                                                            [36] H. Luo et al., “A strong baseline and batch normalization neck for deep
+[18] Y. Xie, Y. Cheng, J. Wu, H. Zhang, Y. Zhou, and S. Han, “SCING: Toward          person re-identification,” IEEE Trans. Multimedia, vol. 22, no. 10, pp. 2597-
+More Efficient and Robust Person Re-Identification Through Selective Cross-          2609, 2020. doi: 10.1109/tmm.2019.2958756.
+Modal Prompt Tuning,” IEEE Trans. Multimedia, vol. 28, pp. 14470-14481,              [37] A. Hermans, L. Beyer, and B. Leibe, “In defense of the triplet loss for
+2026. doi: 10.1109/tmm.2026.3726316.                                                 person re-identification,” arXiv preprint arXiv:1703.07737, 2017.
+[19] C. Wang, X. Gao, M. Wu, S.-K. Lam, S. He, and P. Tiwari, “Looking               [38] J. Zhuo, Z. Chen, J. Lai, and G. Wang, “Occluded person re-identification,”
+Clearer With Text: A Hierarchical Context Blending Network for Occluded              Proc. IEEE Int. Conf. Multimedia Expo (ICME), pp. 1-6, 2018. doi:
+Person Re-Identification,” IEEE Trans. Inf. Forensics Security, vol. 20, pp.         10.1109/icme.2018.8486568.
+4296-4307, 2025. doi: 10.1109/tifs.2025.3558586.                                     [39] Z. Zheng, L. Zheng, and Y. Yang, “Unlabeled samples generated by GAN
+[20] G. Lin, S. Yang, W.-S. Zheng, Z. Li, and Z. Huang, “A Semantically              improve the person re-identification baseline in vitro,” Proc. IEEE Int. Conf.
+Guided and Focused Network for Occluded Person Re-Identification,” IEEE              Comput. Vis. (ICCV), pp. 3774-3782, 2017. doi: 10.1109/iccv.2017.405.
+
+
+                   Page 15 of 16 - AI Writing Submission                                                                             Submission ID trn:oid:::1:3685105069
+                  Page 16 of 16 - AI Writing Submission                                                 Submission ID trn:oid:::1:3685105069
+
+
+[40] E. Ristani, F. Solera, R. Zou, R. Cucchiara, and C. Tomasi, “Performance
+measures and a data set for multi-target, multi-camera tracking,” Proc. Eur.    Khalid M. Hosny (Senior Member, IEEE) was born
+Conf. Comput. Vis. Workshops (ECCVW), pp. 17-35, 2016. doi: 10.1007/978-        in Zagazig, Egypt, in 1966. He received the B.Sc.,
+3-319-48881-3_2.                                                                M.Sc., and Ph.D. degrees from Zagazig University,
+                                                                                Egypt, in 1988, 1994, and 2000, respectively. From
+                                                                                1997 to 1999, he was a Visiting Scholar with the
+                        Mohammed Abusarie Fouad received the B.Sc.
+                        degree from the Faculty of Information Technology       University of Michigan, Ann Arbor, MI, USA, and
+                        and Computer Science, Sinai University, Egypt, in       the University of Cincinnati, Cincinnati, OH, USA.
+                                                                                He is currently a Professor of information technology
+                        2022, and the M.Sc. degree from the Department of
+                        Information Technology, Faculty of Computers and        with the Faculty of Computers and Informatics,
+                        Informatics, Zagazig University, Egypt, in 2026,        Zagazig University. He is a Senior Member of ACM.
+                                                                                He has edited four books and published more than
+                        where he is currently pursuing the Ph.D. degree. He
+                        is currently with the Department of Computer            200 papers in international journals, and he serves as
+                        Engineering, Faculty of Engineering Technology,         an editor and scientific reviewer for more than 100
+                                                                                international journals. He was listed among the top
+                        ElSewedy University of Technology, Cairo, Egypt.
+                        His research interests include deep learning, pattern   2% of scientists in the Stanford rankings from 2021
+                        recognition, and computer vision, with a focus on       to 2025. His research interests include multimedia
+                                                                                security, next-generation computing paradigms, the
+                        person re-identification.
+                                                                                Internet of Things, optimization, and artificial
+                                                                                intelligence.
+                        Hanaa M. Hamza received the B.Sc., M.Sc., and
+                        Ph.D. degrees from the Faculty of Computers and
+                        Informatics, Zagazig University, Egypt. She is
+                        currently an Associate Professor with the Department
+                        of Information Technology, Faculty of Computers
+                        and Informatics, Zagazig University. She has
+                        published more than 25 papers in international
+                        journals. Her research interests include image
+                        processing, computer vision, and multimedia
+                        security.
+
+
+
+
+                  Page 16 of 16 - AI Writing Submission                                                 Submission ID trn:oid:::1:3685105069
+

@@ -1,0 +1,20 @@
+# Provider rows are data. Nothing in src/ names a vendor (SPEC-00 CT-01/CT-02).
+# Adding a provider = dropping a file here (or inserting a row through the API), never editing code.
+- id: mock.local
+  kind: mock
+  version: 0.1.0
+  enabled: true
+  priority: 100
+  notes: Deterministic offline provider used by tests and `aesp selftest`.
+  config:
+    latency_ms: 0
+    fail_rate: 0.0
+  capabilities:
+    wire_format: xml_tags
+    max_words_per_request: 3000
+    max_tokens_per_request: 4096
+    max_items_per_request: 40
+    rate_limit: {requests_per_minute: 120, concurrent: 8, burst: 16}
+    pricing: {unit: words, per_unit: 0.0, currency: USD}
+    supports: {json_mode: true, segment_status: true, streaming: false, temperature: false, system_prompt: true}
+    retry: {max_attempts: 2, backoff: linear, base_ms: 10}

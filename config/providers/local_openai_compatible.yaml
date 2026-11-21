@@ -1,0 +1,22 @@
+# Local / self-hosted model provider (OpenAI-compatible gateway, llama.cpp server, vLLM, Ollama).
+# Offline: no billing, no vendor limits beyond the ones configured here.
+- id: local.openai_compatible
+  kind: openai_compatible
+  version: 0.1.0
+  enabled: false
+  priority: 50
+  notes: Point base_url at any OpenAI-compatible local server.
+  config:
+    base_url: "http://127.0.0.1:11434/v1"
+    model: "[LOCAL_MODEL_ID]"
+    api_key_env: AESP_LOCAL_KEY
+    timeout_s: 180
+  capabilities:
+    wire_format: xml_tags
+    max_words_per_request: 1200
+    max_tokens_per_request: 3072
+    max_items_per_request: 12
+    rate_limit: {requests_per_minute: 30, concurrent: 1, burst: 2}
+    pricing: {unit: words, per_unit: 0.0, currency: USD}
+    supports: {json_mode: false, segment_status: false, streaming: true, temperature: true, system_prompt: true}
+    retry: {max_attempts: 3, backoff: linear, base_ms: 250}

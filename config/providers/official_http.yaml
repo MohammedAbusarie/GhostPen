@@ -1,0 +1,43 @@
+# Generic HTTP/JSON provider adapter ("official API" family).
+# This row is the *shape*; every endpoint, header, JSON path and limit is config.
+# A vendor-specific adapter (e.g. a vendor that rephrases text for a subscription account) is the
+# same row with a different `kind` — the core pipeline never learns its name.
+- id: official.default
+  kind: http_json
+  version: 0.1.0
+  enabled: false
+  priority: 10
+  notes: Placeholder row; enable after filling credentials and endpoints.
+  config:
+    endpoint: "https://[PROVIDER_HOST]/v1/refine"
+    method: POST
+    auth:
+      type: bearer            # bearer | header | query | hmac | oauth2_client_credentials
+      credential_id: crd_placeholder
+      header_name: Authorization
+      prefix: "Bearer "
+    request:
+      template:
+        model: "[MODEL_ID]"
+        temperature: 0.4
+        max_tokens: 2048
+        messages:
+          - {role: system, content: "{{instructions}}"}
+          - {role: user, content: "{{wire_payload}}"}
+      json_paths:
+        text: "choices[0].message.content"
+        usage_prompt: "usage.prompt_tokens"
+        usage_completion: "usage.completion_tokens"
+        finish_reason: "choices[0].finish_reason"
+    response:
+      error_paths: ["error.code", "error.message"]
+      success_status: [200]
+  capabilities:
+    wire_format: xml_tags
+    max_words_per_request: 2500
+    max_tokens_per_request: 4096
+    max_items_per_request: 25
+    rate_limit: {requests_per_minute: 60, concurrent: 4, burst: 8}
+    pricing: {unit: words, per_unit: 0.00002, currency: USD, min_charge: 0.0}
+    supports: {json_mode: true, segment_status: true, streaming: false, temperature: true, system_prompt: true}
+    retry: {max_attempts: 4, backoff: exponential_jitter, base_ms: 500}

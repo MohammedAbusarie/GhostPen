@@ -1,0 +1,47 @@
+# Ingest profile: Turnitin AI-writing report (see docs/ARCHITECTURE.md §Ingest).
+# Nothing here is hardcoded in code: a profile is data, and a new report vendor is a new file.
+id: turnitin_ai
+version: 1
+report_kind: ai_writing
+
+# Highlight detection: filled rectangles behind text. Colour matched with tolerance in RGB 0..1.
+highlight:
+  mode: filled_rects            # filled_rects | annotations | span_background
+  colors:
+    - {rgb: [0.32, 0.78, 0.86], name: ai_flag, tolerance: 0.06}
+    - {rgb: [0.82, 0.65, 0.87], name: ai_paraphrase, tolerance: 0.06}
+  min_width_pt: 4
+  min_height_pt: 5
+  max_height_pt: 40
+  word_cover_threshold: 0.55    # fraction of a word's area that must be covered to count
+  line_cover_threshold: 0.45    # fraction of a line's characters that must be covered
+
+layout:
+  reading_order: content_stream  # content_stream | column_major | raw
+  column_gap_pt: 12
+  line_join:
+    dehyphenate: false           # keep the wrap hyphen: "non-overlapping" survives, "parsing-guided" survives
+    hyphen_chars: ["-", "\u00ad", "\u2010"]
+    ligature_fixes: {"\ufffd": "-", "\ufb01": "fi", "\ufb02": "fl"}
+
+furniture:                       # repeated per-page noise removed before passage building
+  strip_patterns:
+    - "^Page \\d+ of \\d+ - .*$"
+    - "^Submission ID .*$"
+    - "^\\s*$"
+  repeat_across_pages_min: 3     # a line seen on >=N pages at the same y band is furniture
+
+passages:
+  merge_across_pages: true
+  merge_gap_factor: 2.2          # line gaps below factor*font_size keep the same passage
+  min_chars: 40                  # shorter fragments are merged with neighbours
+  context_chars: 240             # context_before / context_after budget
+  exclude_patterns:              # boilerplate that reports repaint inside the same colour
+    - "^\\*?Corresponding author"
+    - "^Received [A-Z][a-z]+ \\d"
+    - "^Digital Object Identifier"
+
+segmentation:
+  sentence_splitter: regex       # regex | spacy | plugin
+  abbreviations: ["e.g.", "i.e.", "et al.", "Fig.", "Eq.", "vs.", "cf.", "Sec.", "resp."]
+  min_segment_chars: 15
