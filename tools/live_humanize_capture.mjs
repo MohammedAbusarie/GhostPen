@@ -28,7 +28,23 @@ const arg = (name, fallback = null) => {
 const OUT = resolve('.recon/browser/live');
 mkdirSync(OUT, { recursive: true });
 const HOST = arg('host', 'https://stealthwriter.ai');
-const cookieHeader = arg('cookie');
+
+/** Accept the many shapes a human pastes: a bare header, "Cookie: …", a cURL line, or quotes. */
+function normaliseCookie(raw) {
+  if (!raw) return null;
+  let text = String(raw).trim().replace(/^['"]|['"]$/g, '');
+  const curlMatch = text.match(/-H\s+['"](?:cookie|Cookie):\s*([^'"]+)['"]/);
+  if (curlMatch) text = curlMatch[1];
+  text = text.replace(/^(?:cookie|Cookie):\s*/, '');
+  return text
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .filter((part) => part.includes('='))
+    .join('; ');
+}
+
+const cookieHeader = normaliseCookie(arg('cookie'));
 const statePath = arg('state');
 const PARAGRAPH =
   arg('text') ||
