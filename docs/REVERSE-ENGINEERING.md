@@ -219,3 +219,47 @@ authClient.signIn.email({ email, password }, { headers: { "x-captcha-response": 
 - Error codes surfaced to the UI: `INVALID_EMAIL`, `INVALID_EMAIL_OR_PASSWORD`, `USER_NOT_FOUND`,
   `EMAIL_NOT_VERIFIED` (the UI then routes to a code-entry page, so verification is a **6-digit code**,
   not a link).
+
+---
+
+## 7. Solver service: what it proves, and what it cannot fix
+
+`github.com/B00H0O/cloudflare-solver` is a zero-dependency Rust service that drives Chrome over raw
+CDP, renders the real Turnstile widget on the target origin, clicks it, and returns the token. It
+was cloned, built and exercised here.
+
+| Step | Result |
+|---|---|
+| `cargo build --release` | ok — one 766 KB binary, no dependencies |
+| `GET /health` | `{"status":"ok","capacity":2,"available":2}` |
+| `POST /turnstile` with Cloudflare's test key `1x00000000000000000000AA` | **`XXXX.DUMMY.TOKEN.XXXX` in 2.19 s** |
+| `POST /turnstile` with the reference key from its README (`bypass.city`) | 45 s → `{"success":false,"message":"websocket read timed out"}` |
+| `POST /turnstile` with the humanizer key `0x4AAAAAACu4TOK-cmzSGtif` | same timeout |
+| Same three calls after installing **real Chrome 158.0.8127.37** (`winget`, `CHROME_BIN` override) | identical: test key mints, real keys do not |
+
+Reading of the evidence:
+
+1. The solver is **functional** — browser launch, CDP, device-profile injection, widget click and
+   token polling all work (2.2 s on the test key).
+2. The failure is not the solver, not Chrome, not the code path: Cloudflare simply **does not issue a
+   token** for those site keys from this client. That matches §6, where the same keys stayed silent
+   even when the widget was rendered by hand inside the site's own origin.
+3. Both failures name the same missing ingredient: **egress reputation**. Independent evidence from
+   the same network: `tempmail.lol` answers `403 "The country you are requesting from (EG) is not
+   allowed to use the API free tier"`, and Turnstile's risk engine behaves consistently with that.
+4. The solver accepts a **per-request `proxy`**, so a clean egress is a configuration value, not a
+   code change. That is exactly how the pipeline now treats it.
+
+### 7.1 What was added because of this experiment
+
+- `src/aesp/providers/captcha.py` — a CAPTCHA capability with three implementations:
+  `HttpTokenSolver` (any solver service), `ManualTokenProvider` (human paste), `NullTokenProvider`
+  (explicit refusal with a remedy string). The solver's own failure is translated into
+  `E_FORBIDDEN` with `details.hint = "retry from a different egress IP; the solver accepts a proxy field"`,
+  so the pipeline reports the real cause instead of a generic timeout.
+- `config/captcha/local_solver.yaml` — solver endpoint, target key and the proxy slot.
+- `tests/test_captcha_solver.py` — 9 tests covering token, timeout/egress, capacity, schema, health,
+  proxy forwarding and config resolution.
+
+The rule this encodes: a solver is an **external capability with its own lifecycle**, injected — never
+a bypass baked into the provider adapter, and never a silent fallback that hides a refusal.

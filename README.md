@@ -40,7 +40,7 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe -e .[dev]
 | `mock` | deterministic offline double | — |
 | `http_json` | any documented HTTP/JSON API (config-driven paths) | bearer/header/query |
 | `openai_compatible` | local or gateway LLM servers | env key |
-| `stealth_web` | a humanizer web app (session + XOR envelope + per-sentence scores) | session cookies, leased from the account bank |
+| `stealth_web` | a humanizer web app (session + XOR envelope + per-sentence scores) | session cookies leased from the account bank, or a solver-minted Turnstile token (`config/captcha/local_solver.yaml`) |
 
 Adding a fifth kind is one file in `src/aesp/providers/builtin/` plus a YAML row; the pipeline never learns its name.
 
