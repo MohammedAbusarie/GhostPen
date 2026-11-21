@@ -1,0 +1,22 @@
+# Real-inbox mailbox provider (IMAP, read-only).
+#
+# Use this when the target site refuses disposable domains. Point `username` at the inbox that
+# receives your alias/catch-all mail and put an **app password** in AESP_MAIL_PASSWORD (never the
+# account password). Works with Gmail, Outlook/Microsoft 365, Fastmail, Proton Bridge, or any IMAP
+# server; the account only needs read access.
+id: imap_alias
+protocol: imap
+host: "imap.gmail.com"           # imap-mail.outlook.com · imap.fastmail.com · 127.0.0.1 (Proton Bridge)
+port: 993
+use_ssl: true
+username: "[ALIAS_OR_CATCHALL@YOURDOMAIN]"
+password_env: AESP_MAIL_PASSWORD
+mailbox: INBOX
+sender_hint: null                 # e.g. "no-reply@…" to ignore unrelated mail
+subject_hint: null                # e.g. "verify"
+limits:
+  poll_seconds: 5
+  timeout_seconds: 180
+notes: |
+  Read-only by design: SEARCH + FETCH with BODY.PEEK, so messages stay unread and nothing is
+  deleted. Gmail requires 2-Step Verification before it will issue an app password.
