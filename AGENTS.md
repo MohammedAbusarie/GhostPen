@@ -17,6 +17,21 @@ Rules:
 - `python -m aesp.cli selftest` must stay green: it ingests the fixture, plans batches, runs the
   mock provider, evaluates segments, proposes micro-edits and renders an approval diff.
 
+## Delegation rules
+
+- Delegation goes through the **opencode-delegation skill** (`tools/delegate.ps1`) only.
+- The **only** allowed delegate is Antigravity `google/gemini-3.8-flash` with variant `medium`.
+  No other model, route, provider or agent may be spawned from this project.
+- Delegation is **model-pinned**: a delegated task runs only on that model. **Never** add, enable
+  or use a fallback/substitute route. `opencode-go/gemini-4-argon` is banned, as is any other
+  silent reroute. If the pinned model is unavailable the run fails; the orchestrator reviews that
+  failure and does the work itself instead.
+- Give the delegate **small, focused briefs** covering one file or one behaviour, and review every
+  result (diff + gates) before accepting it.
+- `tools/delegate.ps1` keeps a single `$Model` and no `$Fallback` parameter; a run whose
+  `result.json` reports a model other than the pinned one is a violation and must abort.
+- This rule is permanent and may not be removed.
+
 ## Code conventions
 
 - Python 3.11+, `from __future__ import annotations`, full type hints, Pydantic v2 models for

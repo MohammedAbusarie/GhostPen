@@ -1,6 +1,6 @@
 """PDF highlight extraction.
 
-Reads a report PDF (Turnitin AI-writing style, or any report described by an ingest profile),
+Reads a report PDF (AI-writing report style, or any report described by an ingest profile),
 finds the passages flagged by a coloured highlight, restores reading order, removes page
 furniture, repairs extraction artifacts and attaches surrounding context.
 
@@ -112,6 +112,7 @@ class ExtractionReport:
     artifacts_repaired: int
     passages: int
     flagged_words: int
+    passage_words_total: int = 0
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -124,6 +125,7 @@ class ExtractionReport:
             "artifacts_repaired": self.artifacts_repaired,
             "passages": self.passages,
             "flagged_words": self.flagged_words,
+            "passage_words_total": self.passage_words_total,
             "warnings": self.warnings,
         }
 
@@ -298,11 +300,18 @@ def split_sentences(text: str, abbreviations: Sequence[str] = ()) -> list[str]:
 
 
 def _context_for(
-    lines: Sequence[TextLine], first: int, last: int, budget: int
+    lines: Sequence[TextLine],
+    first: int,
+    last: int,
+    budget: int,
+    join_cfg: Mapping[str, Any] | None = None,
+    stats: dict[str, int] | None = None,
 ) -> tuple[str, str]:
     """Return ``(before, after)`` context around ``lines[first:last+1]``."""
-    before_txt = " ".join(ln.text for ln in lines[:first]).strip()
-    after_txt = " ".join(ln.text for ln in lines[last + 1 :]).strip()
+    joiner = join_cfg or {}
+    counters = stats if stats is not None else {"hyphens": 0, "artifacts": 0}
+    before_txt = _join_chunk(list(lines[:first]), joiner, counters).strip()
+    after_txt = _join_chunk(list(lines[last + 1 :]), joiner, counters).strip()
     if len(before_txt) > budget:
         window = before_txt[-budget:]
         cut = window.find(" ")
@@ -534,7 +543,7 @@ def extract(
                     max(prev.bbox[3], pbox[3]),
                 )
             else:
-                before, after = _context_for(page_lines, start, end, context_budget)
+                before, after = _context_for(page_lines, start, end, context_budget, join_cfg, stats)
                 passages.append(
                     ExtractedPassage(
                         page=chunk[0].page,
@@ -580,6 +589,7 @@ def extract(
     for i, p in enumerate(passages):
         p.order = i
     report.passages = len(passages)
+    report.passage_words_total = sum(p.words for p in passages)
     if report.unmatched_rects:
         report.warnings.append(
             f"{report.unmatched_rects} highlight rect(s) covered no text — check the colour profile"

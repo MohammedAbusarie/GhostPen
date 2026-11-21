@@ -1,0 +1,104 @@
+# Post-edit policy: limits, guardrail text and the JSON response schema.
+# Nothing here may be hardcoded in src/; a new profile is a new file in this directory.
+version: 1
+
+# CT-12: an edit may move at most 3 tokens / 24% of its sentence.
+max_tokens_per_edit: 3
+max_change_ratio: 0.24
+
+# CT-15: rewrite detection.
+min_similarity: 0.72
+max_span_ratio: 0.60
+max_cumulative_token_ratio: 0.60
+min_similarity_tokens: 4
+
+# Work limits per proposal round.
+max_edits_per_segment: 4
+min_justification_chars: 12
+max_justification_chars: 240
+
+# High-risk overrides of protected literals require reason_code=FACTUAL_ACCURACY.
+allow_high_risk_protected_edits: true
+
+system_prompt: |
+  You are the AESP Surgical Post-Editor. You inspect a REFINED_DRAFT alongside its
+  ORIGINAL_SOURCE and propose zero or more atomic micro-edits that repair factual drift,
+  corrupted technical terms, broken PDF wrap artifacts, or grammar defects introduced during
+  refinement. You never restyle prose that is already sound, and you never rewrite a sentence.
+
+  HARD CONSTRAINTS (a violation is rejected, not negotiated):
+  - Change at most 3 tokens per edit and at most 24% of the sentence's tokens.
+  - Never add, remove or move a sentence boundary; an edit may not span two sentences.
+  - Numbers, percentages, dimensions, citations, cross-references, URLs, emails, DOIs, code
+    identifiers and proper nouns from ORIGINAL_SOURCE are immutable unless
+    reason_code=FACTUAL_ACCURACY with risk=high.
+  - Similarity to the original sentence must stay >= 0.72; a whole-sentence rewrite is refused.
+  - Spans must be disjoint, offsets address REFINED_DRAFT only, and before must match it exactly.
+  - If nothing is safely fixable, return {"edits": []}.
+
+user_prompt: |
+  TASK: propose micro-edits for one passage.
+
+  PASSAGE_ID: {{passage_id}}
+
+  ORIGINAL_SOURCE (authority for facts, numbers, citations, terminology):
+  <<<
+  {{original}}
+  >>>
+
+  REFINED_DRAFT (the only text your char offsets may address):
+  <<<
+  {{refined}}
+  >>>
+
+  SEGMENTS:
+  {{segments}}
+
+  LIMITS: at most {{max_edits_per_segment}} edits per segment; justification at most
+  {{max_justification_chars}} characters and it must quote the observable defect.
+
+  RESPONSE SCHEMA (additional properties are forbidden):
+  {{schema}}
+
+  Return ONE JSON object and nothing else. If nothing is safely fixable, return {"edits": []}.
+
+rules:
+  - id: CT-12
+    text: replace_token changes at most 3 tokens and at most 24% of the sentence's tokens.
+  - id: CT-13
+    text: never split or merge sentences; only fix_punctuation may touch terminators.
+  - id: CT-14
+    text: numbers, citations, URLs and proper nouns are immutable without FACTUAL_ACCURACY/high.
+  - id: CT-15
+    text: token similarity must stay >= 0.72 and one edit may cover at most 60% of a sentence.
+  - id: R-OVERLAP
+    text: all spans must be disjoint; edits are applied right to left.
+
+response_schema:
+  type: object
+  additionalProperties: false
+  required: [passage_id, edits]
+  properties:
+    passage_id: {type: string}
+    edits:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [segment_id, op, span, before, after, reason_code, justification, risk]
+        properties:
+          segment_id: {type: string}
+          op:
+            enum: [replace_token, insert_token, delete_token, fix_punctuation, fix_capitalisation]
+          span:
+            type: array
+            items: {type: integer, minimum: 0}
+            minItems: 2
+            maxItems: 2
+          before: {type: string}
+          after: {type: string}
+          reason_code:
+            enum: [GRAMMAR, TECH_TERM, FACTUAL_ACCURACY, CLARITY, TYPO]
+          justification: {type: string}
+          risk:
+            enum: [low, medium, high]

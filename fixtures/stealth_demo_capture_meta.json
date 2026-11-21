@@ -1,0 +1,15 @@
+{
+  "captured_from": "https://stealthwriter.ai/api/scan-demo",
+  "method": "POST",
+  "request_headers": {
+    "referer": "https://stealthwriter.ai/ai-detector",
+    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "content-type": "application/json"
+  },
+  "response_status": 200,
+  "response_headers": {
+    "cache-control": "private, no-store",
+    "content-type": "application/json",
+    "server": "Vercel"
+  }
+}

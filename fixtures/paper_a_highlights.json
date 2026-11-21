@@ -11,6 +11,7 @@
     "artifacts_repaired": 0,
     "passages": 24,
     "flagged_words": 1777,
+    "passage_words_total": 1704,
     "warnings": []
   },
   "passages": [
@@ -25,7 +26,7 @@
       ],
       "text": "Person re-identification (Re-ID) is the task of finding the same pedestrian again in images taken by different, non-overlapping cameras, a problem that comes up constantly in surveillance and public-safety systems [1]. In real camera networks, people are often partly hidden behind other pedestrians or street furniture such as sign boards and poles. Body parts go missing, the foreground fills with clutter, and retrieval accuracy falls (Fig. 1). A holistic crop still shows the whole body; an occluded query does not, so the model has to rely on whatever identity evidence is left intact and ignore the rest.",
       "context_before": "I. INTRODUCTION",
-      "context_after": "Occlusion hurts both the global and the local parts of a conventional Re-ID representation. Convolutional multi- branch models such as OAD-OSNet [2] and graph-based models such as ARG-Net [3] make local features more robust, through",
+      "context_after": "Occlusion hurts both the global and the local parts of a conventional Re-ID representation. Convolutional multi-branch models such as OAD-OSNet [2] and graph-based models such as ARG-Net [3] make local features more robust, through",
       "highlight_color": "ai_flag",
       "line_count": 11,
       "words": 97
@@ -72,7 +73,7 @@
         220.45
       ],
       "text": "A cheaper route is to simulate occlusion in the training data, so that no detector is needed at test time. Random Erasing [9] fills a rectangle with uniform noise; the result has hard straight edges and flat pixel statistics, which real obstacles rarely have. FCFormer [12] builds aligned occluded-holistic training pairs with Occlusion Instance Augmentation (63.1% mAP / 73.0%",
-      "context_before": "suffer from cross-domain errors and neglect non-body identity traits such as backpacks or handbags [21], while alignment-free query decoders lack explicit patch- level visibility grounding. 2) Occlusion Simulation and Augmentation",
+      "context_before": "suffer from cross-domain errors and neglect non-body identity traits such as backpacks or handbags [21], while alignment-free query decoders lack explicit patch-level visibility grounding. 2) Occlusion Simulation and Augmentation",
       "context_after": "Rank-1 on Occluded-Duke). DOA [25] proposes Diversity Occlusion Simulation (DOS), which places occluders according to their spatial and semantic relation to the target, and combines it with multiple class tokens and Interactive Feature",
       "highlight_color": "ai_flag",
       "line_count": 6,
@@ -265,7 +266,7 @@
       ],
       "text": "Two things go wrong under occlusion. Self-attention over all tokens lets background and occluder textures leak into the class representation, and unweighted part pooling lets corrupted regions count as much as clean ones. DVA handles the first problem with a token visibility head that biases the self-attention keys, and the second with a partition-level gate that down-weights occluded branches (Fig. 4). Both stay active at inference and need nothing beyond the learned weights.",
       "context_before": "D. Dynamic Visibility-Aware Aggregation",
-      "context_after": "Token Visibility Head and Key Bias. Given the backbone patch tokens 𝐙1:𝑁, a lightweight head comprising layer normalization (LN, 2 × 768 parameters) and a linear projection (768 + 1 parameters), totaling 2,305 parameters, predicts per-",
+      "context_after": "Token Visibility Head and Key Bias. Given the backbone patch tokens 𝐙1:𝑁, a lightweight head comprising layer normalization (LN, 2 × 768 parameters) and a linear projection (768 + 1 parameters), totaling 2,305 parameters, predicts",
       "highlight_color": "ai_flag",
       "line_count": 8,
       "words": 73

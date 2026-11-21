@@ -21,6 +21,8 @@ nothing has to be rebuilt when a vendor changes its pricing, payload shape, or i
 | [docs/POST-EDIT.md](docs/POST-EDIT.md) | Constrained micro-edit agent + approval workflow |
 | [docs/USE-CASES.md](docs/USE-CASES.md) | Editorial workflows and concrete optimisations |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operations: budgets, rotation, incident response |
+| [docs/REVERSE-ENGINEERING.md](docs/REVERSE-ENGINEERING.md) | Evidence-backed record of the humanizer + disposable-mailbox contracts |
+| [docs/STEALTH-WRITER-AUTOMATOR.md](docs/STEALTH-WRITER-AUTOMATOR.md) | Account bank, quota economics, batching, reruns for a session-based humanizer |
 
 ## Quick start
 
@@ -30,6 +32,17 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe -e .[dev]
 .venv/Scripts/python.exe -m aesp.cli ingest fixtures/paper_a_v5_humanized_opus.pdf --profile turnitin_ai
 .venv/Scripts/python.exe -m pytest -q                      # gates
 ```
+
+## Provider kinds shipped
+
+| kind | What it talks to | Auth |
+|---|---|---|
+| `mock` | deterministic offline double | — |
+| `http_json` | any documented HTTP/JSON API (config-driven paths) | bearer/header/query |
+| `openai_compatible` | local or gateway LLM servers | env key |
+| `stealth_web` | a humanizer web app (session + XOR envelope + per-sentence scores) | session cookies, leased from the account bank |
+
+Adding a fifth kind is one file in `src/aesp/providers/builtin/` plus a YAML row; the pipeline never learns its name.
 
 ## Golden rules
 

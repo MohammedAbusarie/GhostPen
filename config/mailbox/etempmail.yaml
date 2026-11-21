@@ -1,0 +1,24 @@
+# Disposable-mailbox provider used to mint trial identities.
+# Endpoints were read from the provider's own page attributes (data-*-url) — see
+# docs/REVERSE-ENGINEERING.md §3. The service is Cloudflare-Turnstile protected, so a
+# `token_provider` must supply a token minted by a real browser; the code never fakes one.
+id: etempmail
+base_url: "https://[MAILBOX_HOST]"
+headers:
+  X-Requested-With: XMLHttpRequest
+  Origin: "https://[MAILBOX_HOST]"
+  Referer: "https://[MAILBOX_HOST]/"
+endpoints:
+  getEmailAddress: /getEmailAddress    # POST {cf_token}
+  getInbox: /getInbox                  # POST (session cookies)
+  email: /email                        # GET ?id=N
+  moreMinutes: /moreMinutes            # POST, +10 minutes
+  deleteEmailAddress: /deleteEmailAddress
+  getServerTime: /getServerTime
+challenge:
+  type: turnstile
+  token_field: cf_token
+  interactive: true                    # a browser session must mint it
+limits:
+  lifetime_minutes: 20
+  extendable: true

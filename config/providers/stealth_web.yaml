@@ -1,0 +1,63 @@
+# Session-based humanizer provider (reverse-engineered browser contract).
+#
+# Ship shape only: this row is DISABLED and carries no credential. Every value below was observed
+# in the vendor's own client (see docs/REVERSE-ENGINEERING.md §2), so enabling it is a matter of
+# adding one account with session cookies — no code changes, no rebuild.
+#
+# Notes that matter operationally:
+#   * `envelope.key_prefix` is a fixed XOR key in the shipped client; it will change one day, and
+#     `E_PROVIDER_SCHEMA` + drift details are how you will find out.
+#   * the service counts usage per IP *and* per device fingerprint, not only per account
+#     (`demoUsage.ip` / `demoUsage.device`), so the account bank alone cannot multiply quota.
+#   * interactive sign-up/sign-in is CAPTCHA-gated (`MISSING_RESPONSE`), so credentials are
+#     session cookies captured from a real browser, refreshed through the account bank.
+- id: humanizerWeb.default
+  kind: stealth_web
+  version: 0.1.0
+  enabled: false
+  priority: 20
+  notes: Session-based humanizer (browser contract). Enable after leasing an account.
+  config:
+    base_url: "https://[PROVIDER_HOST]"
+    mode: per_item                 # one text per call; the vendor caps words per input
+    timeout_s: 120
+    headers:
+      Origin: "https://[PROVIDER_HOST]"
+      Referer: "https://[PROVIDER_HOST]/humanizer"
+      User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    endpoints:
+      humanize: /api/humanize
+      scan: /api/scan
+      usage: /api/usage
+      session: /api/auth/get-session
+      sign_up: /api/auth/sign-up/email
+      sign_in: /api/auth/sign-in/email
+    envelope:
+      enabled: true
+      key_prefix: "sw_r3sp0ns3_k3y_2024!xQ9"
+      data_field: d
+      nonce_field: s
+    request:
+      mode: medium                  # rewrite strength: light | medium | aggressive
+      language: en
+      version: "2"
+    response:
+      sentences_path: sentences
+      sentence_text_field: sentence
+      sentence_score_field: score
+      text_path: humanized
+      usage_paths:
+        words: usage.words
+        remaining: usage.remaining
+    thresholds:
+      pass_below: 0.35              # score <= this  -> PASSED  (green in the vendor UI)
+      flag_above: 0.60              # score >= this  -> FLAGGED (red)
+  capabilities:
+    wire_format: json_array
+    max_words_per_request: 1000     # free tier: 1,000 words per input
+    max_tokens_per_request: 4096
+    max_items_per_request: 1
+    rate_limit: {requests_per_minute: 6, concurrent: 1, burst: 2}
+    pricing: {unit: words, per_unit: 0.0, currency: USD}
+    supports: {json_mode: false, segment_status: true, streaming: false, temperature: false, system_prompt: false}
+    retry: {max_attempts: 3, backoff: exponential_jitter, base_ms: 1500}

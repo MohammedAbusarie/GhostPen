@@ -1,0 +1,6 @@
+title:
+  en: AESP Browser Recon
+  zh: AESP 浏览器侦察
+description:
+  en: Playwright MCP bridge used to observe provider web flows (navigation, clicks, network).
+  zh: Playwright MCP 桥，用于观察供应商网页流程（导航、点击、网络请求）。

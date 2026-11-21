@@ -1,0 +1,17 @@
+{
+  "name": "@local/aesp-browser-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright MCP bridge for AESP provider reconnaissance (browser observation only).",
+  "exports": {
+    "./locale/*.yml": "./locale/*.yml",
+    "./icon": "./icon.svg"
+  },
+  "files": ["cordis.patch.yml", "locale", "docs", "icon.svg"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

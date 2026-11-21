@@ -1,0 +1,412 @@
+"""Web-session provider adapter (reverse-engineered client contract, config-driven).
+
+This adapter speaks to a humanizer service the way its own browser client does:
+
+* every JSON body is wrapped in the vendor's XOR+base64 envelope (``{"d","s"}``), keys and field
+  names come from config, and drift is reported instead of crashing;
+* the response carries a **per-sentence score**, which is what the UI paints green/red — here it
+  becomes :class:`SegmentStatus` (``score <= pass_below`` → passed, ``>= flag_above`` → flagged);
+* identity is a *session* (cookies) leased from the account bank, not an API key, because the
+  service authenticates a browser session;
+* usage counters returned by the service are handed to the bank so a trial is never over-spent.
+
+Nothing in this module names a vendor: the row's ``config`` carries the host, the endpoints, the
+envelope key, the thresholds and the header set.
+
+Failure modes
+-------------
+* ``E_DELIMITER_INTEGRITY`` — not applicable (one item per call in ``per_item`` mode).
+* ``E_PROVIDER_SCHEMA`` — the envelope or the response keys changed (carries ``drift``).
+* ``E_AUTH`` / ``E_FORBIDDEN`` — session expired or the account is not entitled.
+* ``E_RATE_LIMITED`` — the service reports a daily/device limit or answers 429.
+* ``E_PROVIDER_UNAVAILABLE`` — transport failure or 5xx.
+* ``E_QUOTA_EXCEEDED`` — the leased account has no words/tries left.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+import httpx
+
+from aesp.core.errors import (
+    AespError,
+    ErrorCode,
+    NotFoundError,
+    QuotaExceededError,
+    UnsupportedCapabilityError,
+)
+from aesp.core.models import (
+    ConfigIssue,
+    ProviderCapabilities,
+    ProviderHealth,
+    RefineItem,
+    RefineItemResult,
+    RefineRequest,
+    RefineResponse,
+    SegmentResult,
+    SegmentStatus,
+    Usage,
+)
+from aesp.providers.accounts import AccountBank, bank_from_context
+from aesp.providers.base import BaseProvider
+from aesp.providers.wire_envelope import EnvelopeCodec, EnvelopeError
+
+
+class StealthWebProvider(BaseProvider):
+    """Session-based humanizer adapter (browser contract, not a documented API)."""
+
+    #: kinds this adapter answers to; adding an alias is a one-line config change
+    default_headers = {
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "same-origin",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty",
+    }
+
+    def __init__(self, record: Any, context: Any = None) -> None:
+        super().__init__(record, context)
+        cfg = self.config
+        self.base_url = str(cfg.get("base_url", "")).rstrip("/")
+        self.endpoints: dict[str, str] = dict(cfg.get("endpoints") or {})
+        self.headers: dict[str, str] = {**self.default_headers, **dict(cfg.get("headers") or {})}
+        self.timeout_s = float(cfg.get("timeout_s", 90))
+        envelope = cfg.get("envelope") or {}
+        self.codec = EnvelopeCodec(
+            key_prefix=str(envelope.get("key_prefix", EnvelopeCodec.key_prefix)),
+            data_field=str(envelope.get("data_field", "d")),
+            nonce_field=str(envelope.get("nonce_field", "s")),
+        )
+        self.envelope_enabled = bool(envelope.get("enabled", True))
+        self.per_item = str(cfg.get("mode", "per_item")) == "per_item"
+        response = cfg.get("response") or {}
+        self.sentences_path = str(response.get("sentences_path", "sentences"))
+        self.sentence_text_field = str(response.get("sentence_text_field", "sentence"))
+        self.sentence_score_field = str(response.get("sentence_score_field", "score"))
+        self.text_path = response.get("text_path")
+        self.usage_paths: dict[str, str] = dict(response.get("usage_paths") or {})
+        self.request_fields: dict[str, Any] = dict(cfg.get("request") or {})
+        thresholds = cfg.get("thresholds") or {}
+        self.pass_below = float(thresholds.get("pass_below", 0.35))
+        self.flag_above = float(thresholds.get("flag_above", 0.6))
+        self._bank: AccountBank | None = None
+        self._bank_error: str | None = None
+
+    # -- account bank ------------------------------------------------------------
+    @property
+    def bank(self) -> AccountBank:
+        if self._bank is None:
+            try:
+                self._bank = bank_from_context(self.context)
+            except UnsupportedCapabilityError as exc:  # pragma: no cover - wiring error
+                self._bank_error = str(exc)
+                raise
+        return self._bank
+
+    # -- config validation -------------------------------------------------------
+    def validate_config(self, cfg: Mapping[str, Any]) -> list[ConfigIssue]:
+        issues: list[ConfigIssue] = []
+        if not str(cfg.get("base_url", "")).startswith(("http://", "https://")):
+            issues.append(ConfigIssue(field="base_url", message="must be an absolute http(s) URL"))
+        endpoints = cfg.get("endpoints") or {}
+        for required in ("humanize", "usage", "scan"):
+            if required not in endpoints:
+                issues.append(
+                    ConfigIssue(
+                        field=f"endpoints.{required}",
+                        level="warning",
+                        message="endpoint missing; that operation will raise E_UNSUPPORTED_CAPABILITY",
+                    )
+                )
+        envelope = cfg.get("envelope") or {}
+        if envelope.get("enabled", True) and not envelope.get("key_prefix"):
+            issues.append(ConfigIssue(field="envelope.key_prefix", message="required when envelope.enabled"))
+        return issues
+
+    # -- helpers -----------------------------------------------------------------
+    def _url(self, name: str) -> str:
+        path = self.endpoints.get(name)
+        if not path:
+            raise UnsupportedCapabilityError(
+                f"provider {self.id!r} has no {name!r} endpoint configured",
+                provider_id=self.id,
+                endpoint=name,
+            )
+        if path.startswith("http"):
+            return path
+        return f"{self.base_url}{path}"
+
+    def _session_headers(self, cookies: Mapping[str, str] | None) -> dict[str, str]:
+        headers = dict(self.headers)
+        if cookies:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
+        return headers
+
+    def _payload(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        if not self.envelope_enabled:
+            return dict(body)
+        return self.codec.encode(body)
+
+    def _decode(self, raw: Any) -> Any:
+        if isinstance(raw, Mapping) and self.codec.data_field in raw:
+            try:
+                return self.codec.decode(raw)
+            except EnvelopeError as exc:
+                raise AespError(
+                    ErrorCode.E_PROVIDER_SCHEMA,
+                    "response envelope could not be decoded (key or nonce contract changed)",
+                    details={"drift": self.codec.detect(raw), "detail": str(exc)},
+                ) from exc
+        return raw
+
+    @staticmethod
+    def _dig(obj: Any, dotted: str | None) -> Any:
+        if not dotted:
+            return None
+        node = obj
+        for part in dotted.split("."):
+            if isinstance(node, Mapping) and part in node:
+                node = node[part]
+            elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+                node = node[int(part)]
+            else:
+                return None
+        return node
+
+    def _classify(self, score: float | None) -> SegmentStatus:
+        if score is None:
+            return SegmentStatus.PENDING
+        if score <= self.pass_below:
+            return SegmentStatus.PASSED
+        if score >= self.flag_above:
+            return SegmentStatus.FLAGGED
+        return SegmentStatus.PENDING
+
+    # -- estimate ----------------------------------------------------------------
+    def estimate(self, request: RefineRequest) -> Any:
+        est = super().estimate(request)
+        # One call per item: the service bills *words per input*, and the free tier caps a single
+        # input, so the estimate is the sum of item words.
+        est.basis = f"session provider, mode={'per_item' if self.per_item else 'batch'}"
+        return est
+
+    # -- refine ------------------------------------------------------------------
+    async def refine(self, request: RefineRequest) -> RefineResponse:
+        words = sum(len(item.text.split()) for item in request.items)
+        account = self.bank.lease(request.provider_id, words)
+        credential = self._credential(account.credential_id)
+        cookies = credential.get("cookies") or credential.get("session") or {}
+        headers = self._session_headers(cookies)
+
+        results: list[RefineItemResult] = []
+        total_in = total_out = 0
+        async with self.context.http_client_factory() as client:
+            for item in request.items:
+                result, usage = await self._humanize_item(client, headers, item)
+                results.append(result)
+                total_in += usage.words_in
+                total_out += usage.words_out
+
+        self.bank.report_success(
+            account.account_id,
+            words_used=total_in,
+            words_remaining=credential.get("words_remaining"),
+            tries_remaining=credential.get("tries_remaining"),
+        )
+        return RefineResponse(
+            batch_id=request.batch_id,
+            provider_id=request.provider_id,
+            request_id=f"req_{self.context.clock.now().strftime('%Y%m%d%H%M%S')}",
+            items=results,
+            usage=Usage(words_in=total_in, words_out=total_out),
+        )
+
+    async def _humanize_item(
+        self,
+        client: httpx.AsyncClient,
+        headers: Mapping[str, str],
+        item: RefineItem,
+    ) -> tuple[RefineItemResult, Usage]:
+        body: dict[str, Any] = {
+            "text": item.text,
+            "mode": str(self.request_fields.get("mode", "medium")),
+            "language": str(self.request_fields.get("language", "en")),
+            "version": str(self.request_fields.get("version", "2")),
+        }
+        if item.context_before:
+            body["context_before"] = item.context_before
+        if item.context_after:
+            body["context_after"] = item.context_after
+        payload = self._payload(body)
+        try:
+            resp = await client.post(self._url("humanize"), json=payload, headers=dict(headers), timeout=self.timeout_s)
+        except httpx.HTTPError as exc:
+            raise AespError(
+                ErrorCode.E_PROVIDER_UNAVAILABLE,
+                f"transport failure talking to {self.id}: {exc}",
+                details={"provider_id": self.id},
+            ) from exc
+
+        if resp.status_code in (401, 403):
+            raise AespError(
+                ErrorCode.E_AUTH,
+                "session rejected (expired cookies or account not entitled)",
+                details={"provider_id": self.id, "status": resp.status_code},
+            )
+        if resp.status_code == 429:
+            raise AespError(
+                ErrorCode.E_RATE_LIMITED,
+                "provider reported a rate/usage limit",
+                details={"provider_id": self.id, "retry_after": resp.headers.get("retry-after")},
+            )
+        if resp.status_code >= 500:
+            raise AespError(
+                ErrorCode.E_PROVIDER_UNAVAILABLE,
+                f"provider returned {resp.status_code}",
+                details={"provider_id": self.id},
+            )
+        if resp.status_code >= 400:
+            raise AespError(
+                ErrorCode.E_PROVIDER_UPSTREAM,
+                f"provider rejected the request ({resp.status_code})",
+                details={"provider_id": self.id, "body": resp.text[:400]},
+            )
+
+        try:
+            raw = resp.json()
+        except ValueError as exc:
+            raise AespError(
+                ErrorCode.E_PROVIDER_SCHEMA,
+                "response was not JSON",
+                details={"provider_id": self.id, "preview": resp.text[:200]},
+            ) from exc
+
+        decoded = self._decode(raw)
+        if not isinstance(decoded, Mapping):
+            raise AespError(
+                ErrorCode.E_PROVIDER_SCHEMA,
+                "decoded payload is not an object",
+                details={"drift": self.codec.detect(raw)},
+            )
+
+        sentences = self._dig(decoded, self.sentences_path)
+        if sentences is None and not (self.text_path and self._dig(decoded, self.text_path)):
+            raise AespError(
+                ErrorCode.E_PROVIDER_SCHEMA,
+                "neither sentences nor text present in the response",
+                details={
+                    "provider_id": self.id,
+                    "drift": self.codec.detect(raw),
+                    "keys": sorted(map(str, decoded))[:10],
+                    "expected": {"sentences": self.sentences_path, "text": self.text_path},
+                },
+            )
+
+        refined_text, segment_results = self._shape(decoded, sentences, item)
+        usage = Usage(
+            words_in=len(item.text.split()),
+            words_out=len(refined_text.split()),
+        )
+        usage_words = self._dig(decoded, self.usage_paths.get("words"))
+        if isinstance(usage_words, (int, float)):
+            usage.units_billed = float(usage_words)
+        return (
+            RefineItemResult(id=item.id, refined_text=refined_text, segments=segment_results),
+            usage,
+        )
+
+    def _shape(
+        self,
+        decoded: Mapping[str, Any],
+        sentences: Any,
+        item: RefineItem,
+    ) -> tuple[str, list[SegmentResult]]:
+        """Turn the provider's sentence list into refined text + per-segment verdicts."""
+        if isinstance(sentences, list) and sentences:
+            parts: list[str] = []
+            results: list[SegmentResult] = []
+            for row in sentences:
+                if not isinstance(row, Mapping):
+                    continue
+                text = str(row.get(self.sentence_text_field, "")).strip()
+                score = row.get(self.sentence_score_field)
+                if not text:
+                    continue
+                parts.append(text)
+                score_value = float(score) if isinstance(score, (int, float)) else None
+                results.append(
+                    SegmentResult(
+                        id=str(row.get("id", len(results))),
+                        status=self._classify(score_value),
+                        score=score_value,
+                        reasons=[f"provider_score={score_value}"],
+                    )
+                )
+            refined = " ".join(parts) if parts else item.text
+            return refined, results
+
+        text = self._dig(decoded, self.text_path) if self.text_path else None
+        if isinstance(text, str) and text.strip():
+            return text.strip(), []
+        return item.text, []
+
+    # -- usage / health ----------------------------------------------------------
+    async def fetch_usage(self, credential: Mapping[str, Any]) -> dict[str, Any]:
+        """GET the account's remaining allowances (endpoint is config-driven)."""
+        cookies = credential.get("cookies") or credential.get("session") or {}
+        headers = self._session_headers(cookies)
+        async with self.context.http_client_factory() as client:
+            try:
+                resp = await client.get(self._url("usage"), headers=headers, timeout=self.timeout_s)
+            except httpx.HTTPError as exc:
+                raise AespError(
+                    ErrorCode.E_PROVIDER_UNAVAILABLE, f"usage probe failed: {exc}"
+                ) from exc
+            if resp.status_code != 200:
+                raise AespError(
+                    ErrorCode.E_PROVIDER_UPSTREAM,
+                    f"usage probe returned {resp.status_code}",
+                    details={"provider_id": self.id},
+                )
+            raw = resp.json()
+        decoded = self._decode(raw)
+        return dict(decoded) if isinstance(decoded, Mapping) else {"raw": decoded}
+
+    async def health(self) -> ProviderHealth:
+        started = self.context.clock.now()
+        try:
+            async with self.context.http_client_factory() as client:
+                resp = await client.get(self.base_url or "about:blank", timeout=15)
+            ok = resp.status_code < 500
+            detail = f"http {resp.status_code}"
+        except Exception as exc:  # noqa: BLE001 - health must never raise
+            ok, detail = False, type(exc).__name__
+        latency = (self.context.clock.now() - started).total_seconds() * 1000
+        return ProviderHealth(ok=ok, latency_ms=round(latency, 1), detail=detail)
+
+    # -- credential --------------------------------------------------------------
+    def _credential(self, credential_id: str | None) -> dict[str, Any]:
+        if not credential_id:
+            raise QuotaExceededError(
+                "account_bank",
+                "leased account has no credential attached",
+                provider_id=self.id,
+            )
+        try:
+            secret = self.context.credential_resolver(credential_id)
+        except NotFoundError as exc:
+            raise AespError(
+                ErrorCode.E_AUTH,
+                "credential for the leased account is missing from the vault",
+                details={"credential_id": credential_id},
+            ) from exc
+        return dict(secret or {})
+
+    def capabilities(self) -> ProviderCapabilities:
+        caps = super().capabilities()
+        if self.per_item:
+            caps = caps.model_copy(update={"max_items_per_request": 1})
+        return caps

@@ -1,0 +1,6 @@
+[
+  { "type": "goto", "url": "https://stealthwriter.ai/sign-up" },
+  { "type": "wait", "ms": 5000 },
+  { "type": "screenshot", "name": "signup-form" },
+  { "type": "wait", "ms": 4000 }
+]

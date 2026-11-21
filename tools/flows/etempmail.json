@@ -1,0 +1,8 @@
+[
+  { "type": "wait", "ms": 4000 },
+  { "type": "screenshot", "name": "landing" },
+  { "type": "click", "text": "Click here" },
+  { "type": "wait", "ms": 6000 },
+  { "type": "screenshot", "name": "after-generate" },
+  { "type": "wait", "ms": 6000 }
+]

@@ -1,0 +1,18 @@
+# Terms that must never appear in src/ (SPEC-00 CT-01: the core is provider-agnostic).
+# Keep this list data-driven: adding a banned name is a config edit, not a code change.
+terms:
+  - stealth writer
+  - stealthwriter
+  - stealth_writer
+  - turnitin
+  - grammarly
+  - quillbot
+  - undetectable
+  - openai.com
+  - api.openai.com
+  - anthropic.com
+  - api.gemini
+  - generativelanguage
+  - aistudio
+allow_in_paths:
+  - src/aesp/providers/builtin/

@@ -22,6 +22,8 @@ _PREFIXES = {
     "provider": "prv",
     "export": "exp",
     "event": "evt",
+    "mailbox": "mbx",
+    "reservation": "rsv",
 }
 
 

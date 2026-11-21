@@ -1,0 +1,8 @@
+[
+  { "type": "wait", "ms": 2500 },
+  { "type": "fill", "selector": "textarea", "value": "Regular exercise improves cognitive function and memory retention. It also lowers the risk of neurodegenerative disease." },
+  { "type": "wait", "ms": 600 },
+  { "type": "click", "text": "Scan for AI" },
+  { "type": "wait", "ms": 6000 },
+  { "type": "screenshot", "name": "after-scan" }
+]

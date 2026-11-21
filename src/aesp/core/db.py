@@ -289,6 +289,38 @@ CREATE TABLE IF NOT EXISTS config_revisions (
   digest TEXT NOT NULL,
   payload TEXT NOT NULL
 );
+
+-- Runtime state of one provider account (the account bank). Kept separate from ``accounts`` so
+-- that volatile counters never rewrite the configuration row.
+CREATE TABLE IF NOT EXISTS account_state (
+  account_id TEXT PRIMARY KEY,
+  provider_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new',
+  email TEXT,
+  words_used INTEGER NOT NULL DEFAULT 0,
+  words_remaining INTEGER,
+  tries_remaining INTEGER,
+  requests_made INTEGER NOT NULL DEFAULT 0,
+  failure_count INTEGER NOT NULL DEFAULT 0,
+  last_used_at TEXT,
+  cooldown_until TEXT,
+  provisioned_at TEXT,
+  notes TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY(account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_account_state_provider ON account_state(provider_id, status, last_used_at);
+
+CREATE TABLE IF NOT EXISTS mailbox_reservations (
+  id TEXT PRIMARY KEY,
+  provider_id TEXT NOT NULL,
+  address TEXT NOT NULL,
+  mailbox_provider TEXT NOT NULL,
+  handle TEXT NOT NULL DEFAULT '{}',
+  state TEXT NOT NULL DEFAULT 'reserved',
+  created_at TEXT NOT NULL,
+  expires_at TEXT,
+  messages_seen INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

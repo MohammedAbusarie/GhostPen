@@ -1,0 +1,21 @@
+# Playwright MCP bridge (aesp-browser-mcp)
+#
+# Gives the agent a real browser so provider flows can be observed the way a user drives them:
+# navigate, click, type, and read the resulting network traffic. This is observation tooling for
+# reverse-engineering a provider's web API; it ships no provider logic of its own.
+- insert:
+    - id: aesp-browser-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: browser
+        transport: stdio
+        command: npx.cmd
+        args:
+          - '-y'
+          - '@playwright/mcp@latest'
+          - '--headless'
+          - '--isolated'
+          - '--caps=core,network'
+          - '--output-dir=.recon\browser'
+        cwd: F:\AOS-Humanizer
+        failOnStartupError: true

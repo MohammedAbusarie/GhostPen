@@ -1,5 +1,7 @@
 """Group filled drawing rects by colour and sample the text they cover."""
-import collections, sys
+import collections
+import sys
+
 import pymupdf
 
 path = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\Mohammed\Downloads\paper_a_v5_humanized_opus.pdf"

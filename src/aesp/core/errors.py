@@ -101,8 +101,22 @@ class ValidationError(AespError):
 
 
 class NotFoundError(AespError):
-    def __init__(self, kind: str, ident: str) -> None:
-        super().__init__(ErrorCode.E_NOT_FOUND, f"{kind} {ident} not found", details={"kind": kind, "id": ident})
+    """Unknown entity.
+
+    Two call shapes are supported: ``NotFoundError("job", job_id)`` for the canonical
+    ``<kind> <id> not found`` message, and ``NotFoundError("Job job_01ABC not found")`` when the
+    caller already has a fully formed sentence.
+    """
+
+    def __init__(self, kind: str, ident: str | None = None) -> None:
+        if ident is None:
+            super().__init__(ErrorCode.E_NOT_FOUND, kind, details={})
+        else:
+            super().__init__(
+                ErrorCode.E_NOT_FOUND,
+                f"{kind} {ident} not found",
+                details={"kind": kind, "id": ident},
+            )
 
 
 class ConflictError(AespError):
