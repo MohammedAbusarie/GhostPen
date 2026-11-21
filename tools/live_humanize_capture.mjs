@@ -73,7 +73,8 @@ if (cookieHeader && !statePath) {
   const url = new URL(HOST);
   const cookies = cookieHeader.split(';').map((pair) => {
     const [name, ...rest] = pair.trim().split('=');
-    return { name, value: rest.join('='), domain: url.hostname, path: '/' };
+    const secure = name.startsWith('__Secure-') || name.startsWith('__Host-');
+    return { name, value: rest.join('='), domain: url.hostname, path: '/', secure, httpOnly: false };
   });
   await context.addCookies(cookies);
 }
