@@ -82,7 +82,7 @@ def test_scan_response_maps_scores_to_status() -> None:
     provider = _provider()
     _, segments = provider._shape(response, response["sentences"], RefineItem(id="itm_1", text="x"))
     assert segments
-    for segment, row in zip(segments, response["sentences"]):
+    for segment, row in zip(segments, response["sentences"], strict=True):
         score = float(row["score"])
         expected = (
             SegmentStatus.PASSED
