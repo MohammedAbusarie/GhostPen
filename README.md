@@ -51,3 +51,12 @@ Adding a fifth kind is one file in `src/aesp/providers/builtin/` plus a YAML row
 3. **Every rewrite is traceable** to a document coordinate, a batch item, a provider request,
    and an approval decision.
 4. **The post-editor cannot rewrite sentences.** It proposes micro-edits; the user disposes.
+
+## Recon tooling (provider reverse-engineering)
+
+The evidence-gathering scripts live in `tools/` and are catalogued in
+[docs/REVERSE-ENGINEERING.md](docs/REVERSE-ENGINEERING.md#reverse-engineering-record--humanizer-service--disposable-mailbox):
+page/chunk crawling, headless browser capture with HAR, route-existence probes, envelope replay,
+Turnstile diagnostics, and `live_humanize_capture.mjs` (turn a real session cookie into a frozen
+request/response fixture). The measured finding is in §6: the service's Turnstile key silently
+refuses automated clients, so identity creation is the one human step.
