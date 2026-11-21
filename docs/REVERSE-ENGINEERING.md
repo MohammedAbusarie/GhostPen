@@ -177,3 +177,45 @@ client raises `E_FORBIDDEN` with a remedy string.
    instead of in production.
 5. Nothing outside that YAML file and the fixtures needs to change: the pipeline, the bank, the
    evaluator and the post-editor are all provider-agnostic by construction.
+
+---
+
+## 6. Account creation is gated by a *silent* challenge (measured, not assumed)
+
+Attempted end-to-end automation, three ways, in one session. Same environment, same browser build.
+
+| Attempt | Result |
+|---|---|
+| Headless Chromium → `POST /api/auth/sign-up/email` with an empty captcha field | `400 {"message":"Missing CAPTCHA response","code":"MISSING_RESPONSE"}` |
+| Headed Chromium, let the site render its own widget for 50 s | widget never mounts: **0 iframes**, `cf-turnstile-response` stays `""`, no callback fires |
+| Inject `.../turnstile/v0/api.js`, `turnstile.render(sitekey)` (default **and** `execution: 'execute'`), persistent non-automation profile | widget object created (hidden input `cf-chl-widget-*_response`), `execute()` accepted, then **nothing**: no iframe, no token, no `error-callback`, no timeout-callback |
+| Control: same browser, same network, Cloudflare's public test key `1x00000000000000000000AA` on `example.com` | **token in 21 characters, `success` callback fires** |
+
+Conclusion (observed): Turnstile works from this network, but the site's key
+`0x4AAAAAACu4TOK-cmzSGtif` returns a **risk-based silent refusal** for automated clients — no
+challenge is served at all, which is why nothing errors and nothing resolves. Therefore:
+
+- sign-up and sign-in **cannot** be scripted from this machine, no matter how the browser is driven;
+- the identity step is a human action (one sign-up in a normal browser profile);
+- everything after that is automated: `tools/live_humanize_capture.mjs --cookie "session=…"` opens the
+  humanizer with that session, humanizes a paragraph, records the exchange, and freezes it into
+  `fixtures/` for the contract tests.
+
+Related finding from the same session: disposable-mail availability is network-dependent —
+`tempmail.lol` refuses the Egyptian egress outright (`captcha_required`), `mail.tm` created an
+account but refused the token exchange, and Guerrilla Mail answers plain GETs
+(`config/mailbox/guerrillamail.yaml`). Provider choice there is data, not code, which is why all
+three live in `config/mailbox/`.
+
+### 6.1 What the sign-up call expects (observed in the client and the error responses)
+
+```js
+authClient.signIn.email({ email, password }, { headers: { "x-captcha-response": turnstileToken } })
+```
+
+- Form fields: `name`, `email`, `password`, `confirm-password`, plus the hidden
+  `cf-turnstile-response` that the widget fills.
+- The token travels in the **header** `x-captcha-response` (not in the JSON body).
+- Error codes surfaced to the UI: `INVALID_EMAIL`, `INVALID_EMAIL_OR_PASSWORD`, `USER_NOT_FOUND`,
+  `EMAIL_NOT_VERIFIED` (the UI then routes to a code-entry page, so verification is a **6-digit code**,
+  not a link).

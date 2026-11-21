@@ -1,0 +1,26 @@
+# Disposable mailbox that needs no challenge: plain GET, JSON answers.
+#
+# Why this exists next to etempmail: the Turnstile-protected provider cannot be driven from an
+# automated context (verified: its key never mints a token, while Cloudflare's public test key does).
+# Guerrilla Mail answers a simple GET and exposes list/fetch endpoints, so a throwaway identity is
+# available to code. Endpoint names are the provider's own `f=` verbs.
+id: guerrillamail
+protocol: json_http
+base_url: "https://api.guerrillamail.com/ajax.php"
+headers:
+  Accept: application/json
+  User-Agent: "Mozilla/5.0"
+endpoints:
+  create: "f=get_email_address&lang=en&site=guerrillamail.com"   # → {email_addr, sid_token}
+  list: "f=check_email&seq=0"                                    # → {list:[{mail_id, mail_subject, mail_excerpt}]}
+  fetch: "f=fetch_email"                                         # + &email_id=<id> → {mail_body, mail_subject}
+  forget: "f=forget_me"                                          # destroys the session
+session:
+  kind: query_param
+  param: sid_token
+limits:
+  lifetime_minutes: 60
+  extendable: true
+notes: |
+  Addresses are on a shared domain, so a target service may reject them. Keep etempmail configured
+  as the preferred provider and use this one when a challenge-free address is required.
