@@ -263,3 +263,24 @@ Reading of the evidence:
 
 The rule this encodes: a solver is an **external capability with its own lifecycle**, injected — never
 a bypass baked into the provider adapter, and never a silent fallback that hides a refusal.
+
+### 3.1 The provider from the brief answers automation with a decoy (measured)
+
+Direct check, no browser, from this machine:
+
+| Request | Response |
+|---|---|
+| `POST /getEmailAddress` with an empty `cf_token` | `200` with a **fake mailbox**: `{"id":"31313131","address":"never.gonna.give.you.up.bot.brother@get-a-real-job.com.ip_logged","creation_time":"0","recover_key":"URNEXT_JOB_IS_WAITING_FOR_YOU"}` |
+| same with any non-empty fake token | `403 {"success":false,"message":"Security validation failed. Bot detected!"}` |
+| its own page widget, 20 s, headed Chromium | no token: `0` iframes, empty `cf-turnstile-response` |
+
+So the provider does not merely reject automation — it returns a **successful-looking decoy** whose
+domain (`.ip_logged`) could never receive mail. Consuming it would silently break every downstream
+step (no verification mail ever arrives, the target site sees a bogus address).
+
+Mitigation in code: `TempMailClient.create()` recognises the decoy (`_looks_like_decoy`) and raises
+`E_FORBIDDEN` with `details.markers`, instead of returning a mailbox object. Test:
+`test_decoy_mailbox_is_a_hard_failure_not_a_silent_success`.
+
+Practical consequence: from this egress the provider from the brief is unusable; `guerrillamail`
+(challenge-free, plain GET) works and is wired as a second mailbox row.

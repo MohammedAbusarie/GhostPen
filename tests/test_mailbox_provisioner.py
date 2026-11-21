@@ -136,3 +136,23 @@ async def test_challenge_refusal_maps_to_forbidden() -> None:
     with pytest.raises(AespError) as exc:
         await client.create()
     assert exc.value.code is ErrorCode.E_FORBIDDEN
+
+
+async def test_decoy_mailbox_is_a_hard_failure_not_a_silent_success() -> None:
+    """A challenge-protected provider answers bot traffic with a fake mailbox; never consume it."""
+    decoy = {
+        "id": "31313131",
+        "address": "never.gonna.give.you.up.bot.brother@get-a-real-job.com.ip_logged",
+        "creation_time": "0",
+        "recover_key": "URNEXT_JOB_IS_WAITING_FOR_YOU",
+    }
+    client = TempMailClient(
+        CONFIG,
+        client_factory=lambda: httpx.AsyncClient(transport=_transport({"/getEmailAddress": decoy})),
+        token_provider=lambda action: "token",
+    )
+    with pytest.raises(AespError) as exc:
+        await client.create()
+    assert exc.value.code is ErrorCode.E_FORBIDDEN
+    assert "decoy" in exc.value.message
+    assert exc.value.details["endpoint"] == "getEmailAddress"

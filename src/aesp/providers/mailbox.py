@@ -39,6 +39,25 @@ _VERIFY_PATTERNS = (
     r"\b\d{6}\b",
 )
 
+#: Markers a challenge-protected mailbox provider puts in its *fake* answer to a bot.
+#: Observed verbatim from a live response: ``address`` ends in ``.ip_logged``, ``recovery_key`` is
+#: ``URNEXT_JOB_IS_WAITING_FOR_YOU``, ``id`` is ``31313131`` and ``creation_time`` is ``0``.
+_DECOY_MARKERS = (".ip_logged", "bot", "never.gonna", "ip_logged")
+
+
+def _looks_like_decoy(address: str, data: Any) -> bool:
+    """True when the provider answered with a decoy instead of a real mailbox."""
+    text = str(address).lower()
+    if any(marker in text for marker in _DECOY_MARKERS):
+        return True
+    if isinstance(data, Mapping):
+        recovery = str(data.get("recover_key") or data.get("recovery_key") or "").lower()
+        if "urnext" in recovery or "job" in recovery:
+            return True
+        if str(data.get("creation_time", "")).strip() in {"0", ""} and str(data.get("id", "")) == "31313131":
+            return True
+    return False
+
 DEFAULT_HEADERS = {
     "Accept": "application/json, text/javascript, */*; q=0.01",
     "Accept-Language": "en-US,en;q=0.9",
@@ -175,6 +194,19 @@ class TempMailClient:
         address = None
         if isinstance(data, Mapping):
             address = data.get("address") or data.get("email")
+        if address and _looks_like_decoy(address, data):
+            # The provider answers bot traffic with a fake mailbox that looks successful. Using it
+            # would silently poison every downstream step, so it is a hard failure with the evidence.
+            raise AespError(
+                ErrorCode.E_FORBIDDEN,
+                "mailbox provider returned a decoy address (it detected automation)",
+                details={
+                    "endpoint": "getEmailAddress",
+                    "address": str(address)[:120],
+                    "markers": [m for m in _DECOY_MARKERS if m in str(address).lower()],
+                    "remedy": "use a challenge-free mailbox provider or a different egress",
+                },
+            )
         if not address:
             raise AespError(
                 ErrorCode.E_PROVIDER_SCHEMA,
