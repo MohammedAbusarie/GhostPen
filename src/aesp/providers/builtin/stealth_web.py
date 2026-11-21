@@ -324,19 +324,54 @@ class StealthWebProvider(BaseProvider):
         sentences: Any,
         item: RefineItem,
     ) -> tuple[str, list[SegmentResult]]:
-        """Turn the provider's sentence list into refined text + per-segment verdicts."""
+        """Turn the provider's sentence list into refined text + per-segment verdicts.
+
+        Two response families exist behind the same endpoint name:
+
+        * **humanize** — ``sentences[].alternatives[{sentence, rank}]`` (+ ``original``). There is no
+          per-sentence quality score; the client composes the output by choosing one alternative.
+        * **scan** — ``sentences[].sentence`` + ``sentences[].score``, where the score is the
+          AI-likelihood that drives the green/red UI.
+
+        The adapter detects which family it received instead of trusting the request, because a
+        provider may answer a scan with humanize-shaped data after an upstream change.
+        """
         if isinstance(sentences, list) and sentences:
-            parts: list[str] = []
+            first = next((row for row in sentences if isinstance(row, Mapping)), None)
+            alternatives_field = str((self.config.get("response") or {}).get("alternatives_field", "alternatives"))
+            alt_text_field = str((self.config.get("response") or {}).get("alternative_text_field", "sentence"))
+            original_field = str((self.config.get("response") or {}).get("original_field", "original"))
+            score_field = str((self.config.get("response") or {}).get("sentence_score_field", "score"))
+
+            if first is not None and alternatives_field in first:
+                parts: list[str] = []
+                for row in sentences:
+                    if not isinstance(row, Mapping):
+                        continue
+                    alts = row.get(alternatives_field) or []
+                    chosen = None
+                    if isinstance(alts, list) and alts:
+                        pick = alts[0] if isinstance(alts[0], Mapping) else None
+                        if pick is not None:
+                            chosen = pick.get(alt_text_field) or pick.get("text")
+                    if not chosen:
+                        chosen = row.get(original_field) or row.get("sentence")
+                    if isinstance(chosen, str) and chosen.strip():
+                        parts.append(chosen.strip())
+                refined = " ".join(parts) if parts else item.text
+                return refined, []
+
             results: list[SegmentResult] = []
+            parts = []
             for row in sentences:
                 if not isinstance(row, Mapping):
                     continue
-                text = str(row.get(self.sentence_text_field, "")).strip()
-                score = row.get(self.sentence_score_field)
+                text = str(row.get(self.sentence_text_field) or row.get("text") or "").strip()
                 if not text:
                     continue
                 parts.append(text)
-                score_value = float(score) if isinstance(score, (int, float)) else None
+                raw_score = row.get(score_field)
+                score_value = float(raw_score) if isinstance(raw_score, (int, float)) else None
                 results.append(
                     SegmentResult(
                         id=str(row.get("id", len(results))),

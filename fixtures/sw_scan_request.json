@@ -1,0 +1,5 @@
+{
+  "text": "Person re-identification (Re-ID) is the task of finding the\nsame pedestrian again in images taken by different, nonoverlapping cameras, a problem that comes up constantly in\nsurveillance and public-safety systems [1]. In real camera\nnetworks, people are often partly hidden behind other\npedestrians or street furniture such as sign boards and poles.\nBody parts go missing, the foreground fills with clutter, and\nretrieval accuracy falls (Fig. 1). A holistic crop still shows the\nwhole body; an occluded query does not, so the model has to\nrely on whatever identity evidence is left intact and ignore the\nrest.",
+  "fp": "9255ad5537aba5c644e50c2fe771454e",
+  "requestId": "492b67e4-994e-4b9a-98f4-99c053e7648d"
+}

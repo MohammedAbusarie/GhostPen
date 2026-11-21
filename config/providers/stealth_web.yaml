@@ -42,13 +42,22 @@
       language: en
       version: "2"
     response:
+      # Two shapes answer on these routes (both confirmed by a recorded session):
+      #   humanize → sentences[].alternatives[{sentence, rank}] + original   (no score)
+      #   scan     → sentences[].{sentence, score}                           (green/red signal)
       sentences_path: sentences
+      alternatives_field: alternatives
+      alternative_text_field: sentence
+      original_field: original
       sentence_text_field: sentence
       sentence_score_field: score
-      text_path: humanized
       usage_paths:
-        words: usage.words
-        remaining: usage.remaining
+        plan: usage.planName
+        max_words: usage.maxWords
+        humanize_used: usage.humanize.used
+        humanize_limit: usage.humanize.limit
+        scan_used: usage.scan.used
+        scan_limit: usage.scan.limit
     thresholds:
       pass_below: 0.35              # score <= this  -> PASSED  (green in the vendor UI)
       flag_above: 0.60              # score >= this  -> FLAGGED (red)

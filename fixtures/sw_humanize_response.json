@@ -1,0 +1,235 @@
+{
+  "sentences": [
+    {
+      "id": 0,
+      "original": "Person re-identification (Re-ID) is the task of finding the",
+      "alternatives": [
+        {
+          "sentence": "Person re-identification (Re-ID) is the task of finding the",
+          "rank": 0.9975656270980835
+        },
+        {
+          "sentence": "That is the task of finding a person called Person Re-Identification (Re-ID), which is the task of finding the person.",
+          "rank": 0.9975656270980835
+        },
+        {
+          "sentence": "The task of finding the person.",
+          "rank": 0.739563524723053
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "original": "same pedestrian again in images taken by different, nonoverlapping cameras, a problem that comes up constantly in",
+      "alternatives": [
+        {
+          "sentence": "A frequent occurrence in same pedestrian detection is that the pedestrian is detected in images captured by non-overlapping cameras by different cameras, a problem that occurs continuously in",
+          "rank": 0.9999912977218628
+        },
+        {
+          "sentence": "a problem that is encountered repeatedly in many different applications where the same pedestrian is captured in images from different cameras with noninterlapping fields of view:",
+          "rank": 0.9998464584350586
+        },
+        {
+          "sentence": "a problem that occurs frequently in real-world applications as same pedestrian is captured in the same position by multiple cameras with different fields of view, such as the example shown below.",
+          "rank": 0.9998313188552856
+        },
+        {
+          "sentence": "same pedestrian again in images taken by different, nonoverlapping cameras, a problem that comes up constantly in",
+          "rank": 0.9775429368019104
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "original": "surveillance and public-safety systems [1].",
+      "alternatives": [
+        {
+          "sentence": "The field of surveillance and public-safety systems [1].",
+          "rank": 0.9431384205818176
+        },
+        {
+          "sentence": "Surveillance and public-safety systems [1].",
+          "rank": 0.8745065331459045
+        },
+        {
+          "sentence": "surveillance and public-safety systems [1].",
+          "rank": 0.834339439868927
+        },
+        {
+          "sentence": "This is particularly relevant for surveillance and public-safety systems [1].",
+          "rank": 0.09235979616641998
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "original": "In real camera",
+      "alternatives": []
+    },
+    {
+      "id": 4,
+      "original": "networks, people are often partly hidden behind other",
+      "alternatives": [
+        {
+          "sentence": "In many cases, networks conceal part of their citizens behind other parts of the network.",
+          "rank": 0.998498797416687
+        },
+        {
+          "sentence": "networks, people are often partly hidden behind other",
+          "rank": 0.9365176558494568
+        },
+        {
+          "sentence": "A person might be partially obscured behind other people in networks.",
+          "rank": 0.8133125305175781
+        },
+        {
+          "sentence": "People are frequently partially obscured behind networks,",
+          "rank": 0.8002630472183228
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "original": "pedestrians or street furniture such as sign boards and poles.",
+      "alternatives": [
+        {
+          "sentence": "Pedestrians or street furniture (signs, poles).",
+          "rank": 0.9982993006706238
+        },
+        {
+          "sentence": "pedestrians or street furniture such as sign boards and poles.",
+          "rank": 0.9981030225753784
+        },
+        {
+          "sentence": "Pedestrians or street furniture like sign boards and poles.",
+          "rank": 0.9968763589859009
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "original": "Body parts go missing, the foreground fills with clutter, and",
+      "alternatives": [
+        {
+          "sentence": "Parts of the body are missing, and foreground items clutter up the image, and",
+          "rank": 0.9842154383659363
+        },
+        {
+          "sentence": "Body parts disappear, foreground becomes cluttered,",
+          "rank": 0.4163219928741455
+        },
+        {
+          "sentence": "Body parts go missing, the foreground fills with clutter, and",
+          "rank": 0.11162799596786499
+        },
+        {
+          "sentence": "Body parts vanish, the foreground gets cluttered,",
+          "rank": 0.03102618083357811
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "original": "retrieval accuracy falls (Fig. 1).",
+      "alternatives": [
+        {
+          "sentence": "The accuracy of retrieval decreases (see Fig. 1).",
+          "rank": 0.9672868847846985
+        },
+        {
+          "sentence": "The number of correct retrievals decreases (Fig. 1).",
+          "rank": 0.9369805455207825
+        },
+        {
+          "sentence": "retrieval accuracy falls (Fig. 1).",
+          "rank": 0.6482437252998352
+        },
+        {
+          "sentence": "Retrieval accuracy drops (Fig. 1).",
+          "rank": 0.268749475479126
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "original": "A holistic crop still shows the",
+      "alternatives": [
+        {
+          "sentence": "A holistic crop still depicts",
+          "rank": 0.8958876132965088
+        },
+        {
+          "sentence": "A holistic crop still displays the",
+          "rank": 0.6998701691627502
+        },
+        {
+          "sentence": "A whole-crop still reveals",
+          "rank": 0.3562226891517639
+        },
+        {
+          "sentence": "A holistic crop still shows the",
+          "rank": 0.20673386752605438
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "original": "whole body; an occluded query does not, so the model has to",
+      "alternatives": [
+        {
+          "sentence": "whole body; an occluded query does not, so the model has to",
+          "rank": 0.9044819474220276
+        },
+        {
+          "sentence": "an occluded query does not, and the model has to",
+          "rank": 0.3988746106624603
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "original": "rely on whatever identity evidence is left intact and ignore the",
+      "alternatives": [
+        {
+          "sentence": "rely on whatever identity evidence is left intact and ignore the",
+          "rank": 0.7360212802886963
+        },
+        {
+          "sentence": "In the absence of identity evidence, rely on what is left intact and ignore the rest.",
+          "rank": 0.4736572504043579
+        },
+        {
+          "sentence": "Trust whatever evidence of identity remains and overlook the",
+          "rank": 0.19110114872455597
+        },
+        {
+          "sentence": "Trust what evidence of identity remains and neglect what is lost.",
+          "rank": 0.15456733107566833
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "original": "rest.",
+      "alternatives": []
+    }
+  ],
+  "requestId": "520b5d22-fb7d-443e-b6c8-51d2a2f901bb",
+  "requestStatus": "succeeded",
+  "parentRequestId": "520b5d22-fb7d-443e-b6c8-51d2a2f901bb",
+  "usage": {
+    "planName": "Free",
+    "maxWords": 1000,
+    "usageDate": "2026-11-21",
+    "observedAt": "2026-11-21T18:01:56.738166Z",
+    "humanize": {
+      "used": 2,
+      "limit": 10
+    },
+    "scan": {
+      "used": 1,
+      "limit": 10
+    }
+  }
+}

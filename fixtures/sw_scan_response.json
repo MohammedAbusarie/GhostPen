@@ -1,0 +1,81 @@
+{
+  "normal_score": 0,
+  "sentences": [
+    {
+      "id": 0,
+      "sentence": "Person re-identification (Re-ID) is the task of finding the",
+      "score": 0
+    },
+    {
+      "id": 1,
+      "sentence": "same pedestrian again in images taken by different, nonoverlapping cameras, a problem that comes up constantly in",
+      "score": 0
+    },
+    {
+      "id": 2,
+      "sentence": "surveillance and public-safety systems [1].",
+      "score": 0
+    },
+    {
+      "id": 3,
+      "sentence": "In real camera",
+      "score": 0
+    },
+    {
+      "id": 4,
+      "sentence": "networks, people are often partly hidden behind other",
+      "score": 0
+    },
+    {
+      "id": 5,
+      "sentence": "pedestrians or street furniture such as sign boards and poles.",
+      "score": 0
+    },
+    {
+      "id": 6,
+      "sentence": "Body parts go missing, the foreground fills with clutter, and",
+      "score": 0
+    },
+    {
+      "id": 7,
+      "sentence": "retrieval accuracy falls (Fig. 1).",
+      "score": 0
+    },
+    {
+      "id": 8,
+      "sentence": "A holistic crop still shows the",
+      "score": 0
+    },
+    {
+      "id": 9,
+      "sentence": "whole body; an occluded query does not, so the model has to",
+      "score": 0
+    },
+    {
+      "id": 10,
+      "sentence": "rely on whatever identity evidence is left intact and ignore the",
+      "score": 0
+    },
+    {
+      "id": 11,
+      "sentence": "rest.",
+      "score": 0
+    }
+  ],
+  "requestId": "492b67e4-994e-4b9a-98f4-99c053e7648d",
+  "requestStatus": "succeeded",
+  "usage": {
+    "planName": "Free",
+    "maxWords": 1000,
+    "usageDate": "2026-11-21",
+    "observedAt": "2026-11-21T18:01:52.775303Z",
+    "humanize": {
+      "used": 1,
+      "limit": 10
+    },
+    "scan": {
+      "used": 1,
+      "limit": 10
+    }
+  }
+}
