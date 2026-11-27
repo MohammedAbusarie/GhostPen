@@ -67,6 +67,9 @@ class AdapterContext:
     env: Mapping[str, str] | None = None
     db: Any = None
     vault: Any = None
+    #: Optional egress router (``aesp.net.egress``). Adapters that hit a per-IP cap use it to
+    #: lease a different egress endpoint per attempt; ``None`` means "use the machine's own line".
+    egress: Any = None
 
 
 @runtime_checkable

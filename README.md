@@ -52,6 +52,25 @@ Adding a fifth kind is one file in `src/aesp/providers/builtin/` plus a YAML row
    and an approval decision.
 4. **The post-editor cannot rewrite sentences.** It proposes micro-edits; the user disposes.
 
+## Egress rotation (per-IP caps)
+
+Vendors cap per account *and* per source address; the account bank alone cannot multiply quota.
+`src/aesp/net/egress.py` leases a different proxy per attempt, parks the endpoint that reports an
+`IP_LIMIT`, and records the trail in run metadata. The pool is filled by:
+
+| Tool | What it does |
+| :--- | :--- |
+| `tools/capacity_plan.py` | today's budget: bank trials × pool exits × per-IP cap, and which wall binds |
+| `tools/bootstrap_egress.py` | one command for a fresh machine: preflight → install → fetch → start → sync → budget |
+| `tools/ipv6_pool.py` | one routed `/64` → N local proxies, each bound to a different source address (the biggest free lever) |
+| `tools/node_pool.py` | free VLESS/Trojan/VMess subscription nodes → local SOCKS5 via `sing-box` (TCP/TLS, works where UDP is blocked) |
+| `tools/warp_pool.py` | free Cloudflare WARP endpoints as local HTTP/SOCKS5 proxies (`wgcf` + `wireproxy`) |
+| `tools/proxy_pool.py` | harvests public proxy lists, validates exit IP **and** vendor reachability, keeps one endpoint per exit IP |
+| `tools/mcp_egress.py` | MCP server (stdio) exposing `egress_status/lease/report/probe/refresh/rotate_demo` to any agent |
+
+Policy lives in `config/egress.yaml`; option comparison, wiring and limits are in
+[docs/EGRESS.md](docs/EGRESS.md).
+
 ## Recon tooling (provider reverse-engineering)
 
 The evidence-gathering scripts live in `tools/` and are catalogued in

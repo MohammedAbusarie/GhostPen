@@ -1,0 +1,74 @@
+# Egress rotation policy (see docs/EGRESS.md).
+#
+# `enabled: true` puts every humanize attempt behind a leased proxy. The pool is only as good as
+# `.recon/proxies.json`, which `tools/proxy_pool.py` refreshes and `tools/warp_pool.py` fills with
+# free Cloudflare WARP endpoints. Nothing in this file names a provider.
+enabled: true
+
+# Selection policy: least_failures | fastest | least_recently_used | round_robin | sticky
+strategy: least_failures
+
+# How many egress endpoints one refiner call may burn before it gives up.
+max_attempts: 4
+
+# Last attempt goes out over the machine's own line (so a dead pool degrades instead of failing).
+direct_fallback: true
+
+cooldowns:
+  # When the upstream says the *IP* is out of quota: park until the usage window rolls over.
+  # Accepts: next_utc_midnight | retry_after | <seconds>
+  ip_limit: next_utc_midnight
+  # Transport failures: two strikes and the endpoint rests for this long.
+  failure_s: 45
+  failure_threshold: 2
+
+pool:
+  # Written by tools/proxy_pool.py (gitignored); missing file is not an error.
+  file: .recon/proxies.json
+  # Static endpoints always win a slot, regardless of what the file says.
+  inline: []
+  #  - {id: warp-0, scheme: socks5, host: 127.0.0.1, port: 25344, label: warp, trusted: true}
+
+# Read by tools/node_pool.py only: public VLESS/Trojan/VMess subscription lists (TCP/TLS tunnels,
+# so they work where UDP — and therefore WireGuard/WARP — is blocked).
+nodes:
+  - https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/server.txt
+  - https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt
+  - https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/EternityAir.txt
+  - https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/Eternity.txt
+  - https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt
+  - https://raw.githubusercontent.com/ripaojiedian/freenode/main/sub
+
+# Read by tools/proxy_pool.py only. Public lists first (cheap, volatile), then anything you add.
+sources:
+  - id: proxyscrape-http
+    url: https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=http&proxy_format=ipport&format=text&timeout=10000
+    scheme: http
+  - id: proxyscrape-socks5
+    url: https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&protocol=socks5&proxy_format=ipport&format=text&timeout=10000
+    scheme: socks5
+  - id: speedx-http
+    url: https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt
+    scheme: http
+  - id: speedx-socks5
+    url: https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt
+    scheme: socks5
+  - id: monosans-http
+    url: https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt
+    scheme: http
+  - id: geonode-http
+    url: https://proxylist.geonode.com/api/proxy-list?limit=500&page=1&sort_by=lastChecked&sort_type=desc&protocols=http,https
+    scheme: http
+    parse: geonode
+
+# Read by tools/proxy_pool.py check: what "working" means.
+validation:
+  # Exit-IP oracle. Two different endpoints must answer with two different IPs.
+  ip_url: https://api.ipify.org?format=json
+  # Site-level gate: an endpoint that cannot reach the vendor host is worthless even if it pings.
+  target_url: https://stealthwriter.ai/
+  concurrency: 40
+  timeout_s: 12
+  max_latency_ms: 6000
+  # Keep at most this many live endpoints (best latency wins).
+  keep: 40

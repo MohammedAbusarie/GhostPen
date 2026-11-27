@@ -75,6 +75,7 @@ class ConfigStore:
             "evaluators": {},
             "postedit": {},
             "api": {},
+            "egress": {},
         }
         for rel, payload in documents.items():
             if payload is None:
@@ -95,6 +96,8 @@ class ConfigStore:
                 composed["budgets"] = payload if isinstance(payload, dict) else {}
             elif rel == "api.yaml":
                 composed["api"] = payload if isinstance(payload, dict) else {}
+            elif rel == "egress.yaml":
+                composed["egress"] = payload if isinstance(payload, dict) else {}
             else:
                 composed["api"].setdefault("extra", {})[rel] = payload
         return composed
@@ -122,6 +125,10 @@ class ConfigStore:
 
     def postedit(self, name: str = "default") -> dict[str, Any]:
         return self.data.get("postedit", {}).get(name, {})
+
+    def egress(self) -> dict[str, Any]:
+        """Egress-rotation policy (``config/egress.yaml``); empty when the file is absent."""
+        return dict(self.data.get("egress") or {})
 
     def budget(self, scope: str, scope_id: str, period: str, default: Any = None) -> Any:
         budgets = self.data.get("budgets") or {}

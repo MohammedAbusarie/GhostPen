@@ -25,6 +25,7 @@ Failure modes
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Mapping
 from typing import Any
@@ -205,17 +206,16 @@ class StealthWebProvider(BaseProvider):
         results: list[RefineItemResult] = []
         total_in = total_out = 0
         latest_tries_remaining: int | None = credential.get("tries_remaining")
-        async with self.context.http_client_factory() as client:
-            for item in request.items:
-                result, usage = await self._humanize_item(client, headers, item)
-                results.append(result)
-                total_in += usage.words_in
-                total_out += usage.words_out
-                u_obj = result.metadata.get("humanize_usage") or result.metadata.get("scan_usage")
-                if isinstance(u_obj, Mapping):
-                    hum = u_obj.get("humanize")
-                    if isinstance(hum, Mapping) and isinstance(hum.get("limit"), int) and isinstance(hum.get("used"), int):
-                        latest_tries_remaining = max(0, hum["limit"] - hum["used"])
+        for item in request.items:
+            result, usage = await self._refine_item(headers, item)
+            results.append(result)
+            total_in += usage.words_in
+            total_out += usage.words_out
+            u_obj = result.metadata.get("humanize_usage") or result.metadata.get("scan_usage")
+            if isinstance(u_obj, Mapping):
+                hum = u_obj.get("humanize")
+                if isinstance(hum, Mapping) and isinstance(hum.get("limit"), int) and isinstance(hum.get("used"), int):
+                    latest_tries_remaining = max(0, hum["limit"] - hum["used"])
 
         self.bank.report_success(
             account.account_id,
@@ -230,6 +230,70 @@ class StealthWebProvider(BaseProvider):
             items=results,
             usage=Usage(words_in=total_in, words_out=total_out),
         )
+
+    async def _refine_item(
+        self,
+        headers: Mapping[str, str],
+        item: RefineItem,
+    ) -> tuple[RefineItemResult, Usage]:
+        """One item, walked over the egress plan until an endpoint answers or nothing is left.
+
+        A per-IP cap (``429`` + ``IP_LIMIT``) parks the endpoint it was seen on and retries on the
+        next one; a per-account cap, an auth failure or a schema drift is fatal for this item.
+        """
+        router = getattr(self.context, "egress", None)
+        if router is None:
+            async with self.context.http_client_factory() as client:
+                return await self._humanize_item(client, headers, item)
+
+        plan = router.attempts(provider_id=self.id)
+        trail: list[dict[str, Any]] = []
+        last_exc: AespError | None = None
+        for attempt, endpoint in enumerate(plan, start=1):
+            started = time.monotonic()
+            client = httpx.AsyncClient(**router.client_kwargs(endpoint))
+            try:
+                async with client:
+                    result, usage = await self._humanize_item(client, headers, item)
+            except AespError as exc:
+                outcome = router.report(endpoint, exc=exc)
+                trail.append(router.trace(endpoint, attempt=attempt, outcome=outcome, exc=exc))
+                last_exc = exc
+                if router.classify(exc) == "fatal":
+                    self._note_egress(None, trail)
+                    raise
+                continue
+            router.report(endpoint)
+            latency_ms = (time.monotonic() - started) * 1000.0
+            if endpoint is not None and endpoint.latency_ms is None:
+                endpoint.latency_ms = round(latency_ms, 1)
+            trail.append(router.trace(endpoint, attempt=attempt, outcome="ok"))
+            self._note_egress(result, trail)
+            return result, usage
+
+        if last_exc is None:  # pragma: no cover - plan is never empty
+            raise AespError(
+                ErrorCode.E_PROVIDER_UNAVAILABLE,
+                "no egress route was available for this item",
+                details={"provider_id": self.id},
+            )
+        self._note_egress(None, trail)
+        last_exc.details.setdefault("egress_attempts", trail)
+        if router.classify(last_exc) == "ip_limit":
+            last_exc.details["egress_exhausted"] = True
+            last_exc.details["pool"] = router.pool.stats(router.now())
+        raise last_exc
+
+    @staticmethod
+    def _note_egress(result: RefineItemResult | None, trail: list[dict[str, Any]]) -> None:
+        """Persist the egress trail next to the payload (never cookies, never proxy credentials)."""
+        if result is not None:
+            bucket = result.metadata.setdefault("egress", {})
+            bucket["attempts"] = trail
+            bucket["attempts_used"] = len(trail)
+            last = trail[-1] if trail else {}
+            bucket["endpoint_id"] = last.get("endpoint_id")
+            bucket["exit_ip"] = last.get("exit_ip")
 
     async def _humanize_item(
         self,
@@ -266,7 +330,7 @@ class StealthWebProvider(BaseProvider):
             raise AespError(
                 ErrorCode.E_RATE_LIMITED,
                 "provider reported a rate/usage limit",
-                details={"provider_id": self.id, "retry_after": resp.headers.get("retry-after")},
+                details=self._limit_details(resp),
             )
         if resp.status_code >= 500:
             raise AespError(
@@ -329,6 +393,31 @@ class StealthWebProvider(BaseProvider):
             RefineItemResult(id=item.id, refined_text=refined_text, segments=segment_results, metadata=metadata),
             usage,
         )
+
+    @staticmethod
+    def _limit_details(resp: httpx.Response) -> dict[str, Any]:
+        """Classify a 429: per-IP cap (rotatable) vs per-account/day cap (not rotatable).
+
+        The vendor answers ``{"error": "...", "code": "IP_LIMIT", "used": 20, "limit": 20,
+        "usageDate": "..."}`` when the *source address* is out of quota, so the body — not just the
+        status code — decides whether a different egress endpoint can help.
+        """
+        details: dict[str, Any] = {"retry_after": resp.headers.get("retry-after")}
+        try:
+            body = resp.json()
+        except ValueError:
+            body = None
+        if isinstance(body, Mapping):
+            for key in ("code", "message", "error", "used", "limit", "usageDate"):
+                if key in body:
+                    details[key] = body[key]
+            code = str(body.get("code") or "").upper()
+            message = str(body.get("message") or body.get("error") or "").lower()
+            details["ip_limit"] = code == "IP_LIMIT" or "ip limit" in message or "from this ip" in message
+        else:
+            details["body"] = resp.text[:200]
+            details["ip_limit"] = "ip_limit" in resp.text.lower()
+        return details
 
     async def _scan_text(
         self,

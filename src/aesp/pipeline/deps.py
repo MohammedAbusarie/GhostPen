@@ -57,6 +57,7 @@ class PipelineDeps:
             clock=ctx.clock,
             db=ctx.db,
             vault=vault,
+            egress=_egress_router(ctx),
         )
         registry = ProviderRegistry(db=ctx.db, config=ctx.config, adapter_context=adapter_context)
         deps = cls(
@@ -135,3 +136,22 @@ def _json(value: Any) -> str:
     import json
 
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _egress_router(ctx: Context) -> Any:
+    """Build the egress router from ``config/egress.yaml``; ``None`` when rotation is off.
+
+    Failure modes:
+        * ``ValidationError`` when an endpoint row cannot be parsed (raised by the pool).
+    """
+    from aesp.net import EgressRouter
+
+    try:
+        cfg = ctx.config.egress()
+    except Exception:  # pragma: no cover - config store without egress support
+        return None
+    try:
+        return EgressRouter.from_config(cfg, root=ctx.config.root, clock=ctx.clock)
+    except ValidationError:
+        raise
+
