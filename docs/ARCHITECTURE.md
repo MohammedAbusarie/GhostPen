@@ -1,12 +1,12 @@
-# AESP — Architecture
+# Ghost Pen — Architecture
 
-This document is the blueprint for building and operating the Automated Editorial & Style-Refinement Pipeline (AESP). Every component, table, error code, and numeric rule below is binding under [SPEC-00-CONTRACT.md](SPEC-00-CONTRACT.md).
+This document is the blueprint for building and operating the Automated Editorial & Style-Refinement Pipeline (Ghost Pen). Every component, table, error code, and numeric rule below is binding under [SPEC-00-CONTRACT.md](SPEC-00-CONTRACT.md).
 
 ---
 
 ## 1. Purpose and the Three Invariants
 
-AESP extracts highlighted passages from analytical report PDFs (e.g., AI-writing or similarity reports), packs them into quota-respecting batches, routes them through pluggable refinement providers, evaluates outputs at sentence (`Segment`) granularity, proposes constrained micro-edits, and enforces human approval before export.
+Ghost Pen extracts highlighted passages from analytical report PDFs (e.g., AI-writing or similarity reports), packs them into quota-respecting batches, routes them through pluggable refinement providers, evaluates outputs at sentence (`Segment`) granularity, proposes constrained micro-edits, and enforces human approval before export.
 
 Three architectural invariants govern every line of code:
 
@@ -253,7 +253,7 @@ sequenceDiagram
 
 ## 5. Runtime Topology and Crash Recovery
 
-AESP runs as a **single OS process** hosting an async FastAPI event loop alongside an in-process async worker task, backed by a single SQLite database file in **WAL (Write-Ahead Logging)** mode (`PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, `PRAGMA busy_timeout=5000`).
+Ghost Pen runs as a **single OS process** hosting an async FastAPI event loop alongside an in-process async worker task, backed by a single SQLite database file in **WAL (Write-Ahead Logging)** mode (`PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, `PRAGMA busy_timeout=5000`).
 
 ### Single-Writer Discipline
 No ORM is used in hot paths (`SPEC-00 §10`). Reads execute concurrently across WAL snapshots. Every state mutation runs inside an explicit `with db.transaction():` context block that issues `BEGIN IMMEDIATE` (`src/aesp/core/db.py:346`). `BEGIN IMMEDIATE` acquires the write lock at transaction start rather than on the first `INSERT`/`UPDATE`, preventing mid-transaction `SQLITE_BUSY` deadlocks between HTTP handlers, the background job worker, and the reservation sweeper.
@@ -292,7 +292,7 @@ Every variation point below can be added without modifying a single line in `src
 
 | Deliberate Limit / Non-Goal | Why It Is Excluded Now | Concrete Upgrade Path |
 |---|---|---|
-| **No multi-tenant web UI or RBAC auth server** | AESP is a local/single-team editorial engine and agent tool server; multi-tenant auth adds operational bloat without improving refinement accuracy. | Put an authenticating reverse proxy (OIDC/JWT) in front of FastAPI and scope `documents`, `jobs`, and `accounts` by a `tenant_id` column in SQLite/Postgres. |
+| **No multi-tenant web UI or RBAC auth server** | Ghost Pen is a local/single-team editorial engine and agent tool server; multi-tenant auth adds operational bloat without improving refinement accuracy. | Put an authenticating reverse proxy (OIDC/JWT) in front of FastAPI and scope `documents`, `jobs`, and `accounts` by a `tenant_id` column in SQLite/Postgres. |
 | **No vector database or RAG index** | Highlighted passages carry explicit document coordinates (`page`, `bbox`) and deterministic surrounding text (`context_before`, `context_after` up to 240 chars). | If cross-document style memory is needed, attach a read-only style-exemplar lookup plugin that injects matched examples into `RefineItem.instructions`. |
 | **No distributed message queue (Celery/Kafka/Redis)** | A single async worker + SQLite WAL easily saturates typical provider rate limits (30–120 RPM) with zero broker maintenance. | Replace the in-process worker loop with an external worker claiming `batches` rows via `UPDATE ... RETURNING` on PostgreSQL `SKIP LOCKED`. |
 | **No automatic PDF binary-patching** | Modifying typeset PDFs in-place breaks kerning, line wraps, and two-column academic floats. | Export structured JSON/DOCX patches via an `aesp.exporters` plugin keyed by `passages.page`, `bbox`, and `order` for LaTeX/Word source application. |

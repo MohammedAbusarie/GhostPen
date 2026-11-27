@@ -1,8 +1,8 @@
-# AESP Segment-Level Evaluation & Selective Rerun Specification
+# Ghost Pen Segment-Level Evaluation & Selective Rerun Specification
 
 ## 1. Why Segment-Level Evaluation
 
-Refining and evaluating at the document or batch level wastes quota whenever a localized defect occurs. AESP refines highlighted passages as cohesive units to preserve cross-sentence discourse, but splits every passage into sentence-level `Segment` rows (`seg_<ULID>`, carrying stable `[span_start, span_end]` character offsets via `src/aesp/ingest/segments.py`) for evaluation and selective splice reruns.
+Refining and evaluating at the document or batch level wastes quota whenever a localized defect occurs. Ghost Pen refines highlighted passages as cohesive units to preserve cross-sentence discourse, but splits every passage into sentence-level `Segment` rows (`seg_<ULID>`, carrying stable `[span_start, span_end]` character offsets via `src/aesp/ingest/segments.py`) for evaluation and selective splice reruns.
 
 ### 1.1 Fixture Arithmetic (`fixtures/paper_a_highlights.json`)
 

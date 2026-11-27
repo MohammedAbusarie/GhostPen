@@ -1,6 +1,6 @@
-# Gohst Pen (AESP — Automated Editorial & Style-Refinement Pipeline)
+# Ghost Pen — Automated Editorial & Style-Refinement Pipeline
 
-Gohst Pen is a research-grade pipeline that takes a PDF report marked up with flagged, machine-like
+Ghost Pen is a research-grade pipeline that takes a PDF report marked up with flagged, machine-like
 passages (the usual output of an AI-writing or similarity detector), and carries the transitions —
 extraction → batching → rewriting → scoring → constrained post-editing → human approval → export —
 through to an auditable result, without a human driving each step.
@@ -9,8 +9,10 @@ It is built for two audiences at once: researchers who need **reproducibility an
 every rewrite, and agents that need **one stable contract** rather than a pile of scripts. The two
 constraints shaped the architecture, and both are enforced by tests rather than convention.
 
-Repository slug: `MohammedAbusarie/GhostPen` (the product is spelled **Gohst Pen** throughout this
-document; the GitHub path keeps its original spelling).
+Repository slug: `MohammedAbusarie/GhostPen` (product name **Ghost Pen**; the GitHub path simply
+drops the space). The Python package and CLI still carry the historical `aesp` identifier —
+`src/aesp/…`, `python -m aesp.cli` — so existing scripts, tests and environment variables keep
+working.
 
 ---
 
@@ -46,7 +48,7 @@ by which rule. That makes the output unpublishable and the method non-reproducib
 
 ---
 
-## 2. How Gohst Pen solves it, automatically
+## 2. How Ghost Pen solves it, automatically
 
 ```
         ┌──────────────┐   ┌───────────┐   ┌──────────────┐   ┌───────────┐
@@ -218,7 +220,7 @@ docs/          contracts, architecture, runbook, reverse-engineering record
 
 ## 10. Scope
 
-Gohst Pen **proposes** edits and renders an approval diff; it submits nothing on its own and
+Ghost Pen **proposes** edits and renders an approval diff; it submits nothing on its own and
 publishes nothing. The approval step is a design invariant (CT-13/CT-15 in
 [SPEC-00](docs/SPEC-00-CONTRACT.md)), not a toggle: a rewrite that changes sentence structure or
 protected tokens is rejected mechanically before a human ever sees it. Downstream use — including

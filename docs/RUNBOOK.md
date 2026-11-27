@@ -1,6 +1,6 @@
 # RUNBOOK — Production Operations Manual
 
-Operational procedures for a single operator running AESP (`aesp.cli serve`) against SQLite WAL
+Operational procedures for a single operator running Ghost Pen (`aesp.cli serve`) against SQLite WAL
 persistence (`src/aesp/core/db.py`) and the binding invariants in `docs/SPEC-00-CONTRACT.md`.
 Throughout this runbook, `$AESP_DB` defaults to `data/aesp.db` and `$AESP_URL` defaults to
 `http://127.0.0.1:8080`.
@@ -191,7 +191,7 @@ stores an `IntegrityReport` JSON in `requests.integrity`.
    ```sql
    sqlite3 data/aesp.db "PRAGMA wal_checkpoint(TRUNCATE);"
    ```
-2. **Online atomic backup while AESP is running (`VACUUM INTO`):**
+2. **Online atomic backup while Ghost Pen is running (`VACUUM INTO`):**
    ```sql
    sqlite3 data/aesp.db "VACUUM INTO 'backups/aesp_' || strftime('%Y%m%dT%H%M%SZ','now') || '.db';"
    sqlite3 backups/aesp_latest.db "PRAGMA integrity_check;"
@@ -282,5 +282,5 @@ stores an `IntegrityReport` JSON in `requests.integrity`.
       sqlite3 data/aesp.db "SELECT day, COUNT(*) AS reqs, SUM(words_in+words_out) AS words, SUM(cost) AS cost FROM usage_ledger WHERE account_id='$COMPROMISED_ACC_ID' GROUP BY day ORDER BY day DESC;"
       ```
 4. **Blast Radius of a Compromised Account or Database File:**
-   - **Compromised Vendor Account (`acc_*`):** Bounded strictly by the vendor-side key and AESP's hierarchical `budgets` caps (`account_daily`, `account_monthly`, `cost_monthly`). Other accounts and providers are unaffected.
+   - **Compromised Vendor Account (`acc_*`):** Bounded strictly by the vendor-side key and Ghost Pen's hierarchical `budgets` caps (`account_daily`, `account_monthly`, `cost_monthly`). Other accounts and providers are unaffected.
    - **Exfiltrated `data/aesp.db` Without `AESP_MASTER_KEY`:** Attacker sees manuscript passages and `usage_ledger` history, but **cannot** decrypt `credentials.ciphertext` (AES-256-GCM). If `AESP_MASTER_KEY` is also compromised, rotate **all** rows in `credentials`, generate a new `AESP_MASTER_KEY`, and re-encrypt.

@@ -1,4 +1,4 @@
-# AESP v1 Agent-Facing API Contract
+# Ghost Pen v1 Agent-Facing API Contract
 
 ## 1. Conventions
 
@@ -154,7 +154,7 @@
 #### `GET /v1/agent/tools` — Return provider-neutral tool definitions generated from the REST Pydantic models (`SPEC-00 §11`).
 - **Auth**: `agent` or `read` | **Params**: none | **Errors**: `E_AUTH` | **Response (`200`)**: See §6.
 
-#### `POST /v1/agent/tools/{tool_name}/call` — Invoke a tool by name with `{"arguments": {...}}` and receive the standard AESP envelope.
+#### `POST /v1/agent/tools/{tool_name}/call` — Invoke a tool by name with `{"arguments": {...}}` and receive the standard Ghost Pen envelope.
 - **Auth**: `agent` | **Path**: `tool_name: str` | **Headers**: `Idempotency-Key`, `If-Match` | **Request**: `{"arguments": {"provider_id": "mock.local"}}` | **Errors**: `E_NOT_FOUND` (unknown tool) or any error code emitted by the mapped route.
 
 ## 3. State Machines
@@ -271,7 +271,7 @@ Every error response carries `error.code`, `error.http_status`, `error.retryable
 
 ### 6.1 Provider-Neutral Definition & 1:1 Wire Mappings
 
-`GET /v1/agent/tools` returns `data.tools`, an array of provider-neutral tool definitions generated directly from AESP's Pydantic models (`SPEC-00 §11`):
+`GET /v1/agent/tools` returns `data.tools`, an array of provider-neutral tool definitions generated directly from Ghost Pen's Pydantic models (`SPEC-00 §11`):
 ```json
 {"name": "create_job", "description": "Create a refinement job for an ingested document and plan batches.", "input_schema": {"type": "object", "required": ["doc_id", "provider_id", "account_id"], "properties": {"doc_id": {"type": "string", "pattern": "^doc_[0-9A-HJKMNP-TV-Z]{26}$"}, "provider_id": {"type": "string"}, "account_id": {"type": "string", "pattern": "^acc_[0-9A-HJKMNP-TV-Z]{26}$"}, "options": {"type": "object"}}, "additionalProperties": false}, "returns": {"type": "object", "required": ["id", "state", "batches_planned", "estimate"], "properties": {"id": {"type": "string"}, "state": {"type": "string"}, "batches_planned": {"type": "integer"}, "estimate": {"type": "object"}}}, "examples": [{"arguments": {"doc_id": "doc_01JB8K10H2J3K4M5N6P7Q8R9S0", "provider_id": "mock.local", "account_id": "acc_01JB8K02M1N2P3Q4R5S6T7V8W9", "options": {"target_style": "academic_ieee"}}}], "version": "1.0.0", "deprecated": false}
 ```

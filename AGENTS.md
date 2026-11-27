@@ -1,4 +1,4 @@
-# AGENTS.md — working agreement for AESP
+# AGENTS.md — working agreement for Ghost Pen
 
 ## Gate commands (run these, do not invent others)
 

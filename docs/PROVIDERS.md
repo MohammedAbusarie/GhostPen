@@ -1,6 +1,6 @@
-# AESP — Provider Layer Specification
+# Ghost Pen — Provider Layer Specification
 
-This document specifies the provider layer of AESP (`src/aesp/providers/`, `config/providers/*.yaml`, and the `providers`, `accounts`, and `credentials` SQLite tables). It enforces [SPEC-00-CONTRACT.md](SPEC-00-CONTRACT.md) invariants `CT-01` through `CT-06`.
+This document specifies the provider layer of Ghost Pen (`src/aesp/providers/`, `config/providers/*.yaml`, and the `providers`, `accounts`, and `credentials` SQLite tables). It enforces [SPEC-00-CONTRACT.md](SPEC-00-CONTRACT.md) invariants `CT-01` through `CT-06`.
 
 ---
 

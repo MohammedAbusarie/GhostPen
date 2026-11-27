@@ -1,6 +1,6 @@
 # StealthWriter automator — architecture, economics and operating rules
 
-This document describes the automator that sits **on top of** AESP for one class of provider: a
+This document describes the automator that sits **on top of** Ghost Pen for one class of provider: a
 consumer web app that humanizes text, flags each sentence, and meters usage per account. The
 reverse-engineered facts it depends on are in [REVERSE-ENGINEERING.md](REVERSE-ENGINEERING.md);
 the pipeline invariants are in [SPEC-00-CONTRACT.md](SPEC-00-CONTRACT.md).
@@ -105,7 +105,7 @@ The provider bills **words per input** and returns per-sentence scores. Two shap
 
 1. Pack passages in document order until the next one would exceed
    `min(max_words_per_request, account words_left)` — 1,000 on the free tier.
-2. Join them with a UUID sentinel line, e.g. `<<<AESP:PARA itm_01JB…>>>`, exactly as the generic
+2. Join them with a UUID sentinel line, e.g. `<<<Ghost Pen:PARA itm_01JB…>>>`, exactly as the generic
    `wire.py` codec does for API providers.
 3. On return, split the sentence list at sentinels. If a sentinel is missing (the model merged the
    paragraphs, or the service reflowed them), fall back to **per-item re-dispatch for that group

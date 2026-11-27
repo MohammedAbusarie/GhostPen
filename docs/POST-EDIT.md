@@ -1,4 +1,4 @@
-# AESP Post-Editing, Guardrail Validation & Approval Specification
+# Ghost Pen Post-Editing, Guardrail Validation & Approval Specification
 
 This document specifies the post-edit micro-edit algebra, `GuardrailValidator` rules (`CT-12` through `CT-16` and `R-OVERLAP`), prompt design, human-in-the-loop approval state machine, SQLite audit guarantees, and per-document-type threshold tuning. It is governed by `docs/SPEC-00-CONTRACT.md` §9.
 
@@ -6,7 +6,7 @@ This document specifies the post-edit micro-edit algebra, `GuardrailValidator` r
 
 ## 1. Why the Constraint Exists: Three Concrete Drift Failure Modes
 
-Refinement providers optimize for stylistic variance and perplexity shifts, which frequently corrupt precision-critical academic, legal, and technical prose. If a second LLM pass ("post-editor") is allowed to freely rewrite the refined draft, it compounds semantic drift and re-triggers AI-writing detectors. AESP therefore restricts post-editing to bounded, surgical `MicroEdit` operations validated before any human sees them.
+Refinement providers optimize for stylistic variance and perplexity shifts, which frequently corrupt precision-critical academic, legal, and technical prose. If a second LLM pass ("post-editor") is allowed to freely rewrite the refined draft, it compounds semantic drift and re-triggers AI-writing detectors. Ghost Pen therefore restricts post-editing to bounded, surgical `MicroEdit` operations validated before any human sees them.
 
 Below are three concrete drift modes drawn from `fixtures/paper_a_highlights.json`:
 
@@ -99,7 +99,7 @@ The post-editor is invoked only after refinement and segment evaluation complete
 ### 4.1 System Prompt (Hard Constraints)
 
 ```text
-You are the AESP Surgical Post-Editor. You inspect a REFINED_DRAFT alongside its ORIGINAL_SOURCE
+You are the Ghost Pen Surgical Post-Editor. You inspect a REFINED_DRAFT alongside its ORIGINAL_SOURCE
 and propose zero or more atomic micro-edits (`MicroEdit`) to repair factual drift, corrupted
 technical terms, broken PDF wrap artifacts, or grammar defects introduced during refinement.
 

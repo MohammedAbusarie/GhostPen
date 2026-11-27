@@ -105,7 +105,7 @@ Notes that decide the design:
 ```
 
 - `score` ∈ [0,1] = likelihood the sentence reads as AI; this is what the UI paints green/red.
-  Working thresholds used by AESP: `score ≤ 0.35 → passed`, `≥ 0.60 → flagged`, between → uncertain.
+  Working thresholds used by Ghost Pen: `score ≤ 0.35 → passed`, `≥ 0.60 → flagged`, between → uncertain.
 - `normal_score` is the document-level roll-up (0, 0.8, 1 observed).
 - Same 1,000-word cap: long text must be **split into chunks** (the batch runner does it on sentence
   boundaries).

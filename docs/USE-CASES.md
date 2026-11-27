@@ -1,6 +1,6 @@
 # USE-CASES — Editorial Workflows & Product-Fit Profiles
 
-This document defines four canonical AESP editorial workflows, each analyzed with a symmetric
+This document defines four canonical Ghost Pen editorial workflows, each analyzed with a symmetric
 nine-part specification, followed by a cross-cutting comparison matrix and an ROI-ordered backlog
 of batching, evaluation, and post-editing improvements. All numbers reference
 `docs/SPEC-00-CONTRACT.md`, the shipped provider kinds (`http_json`, `openai_compatible`, `mock`)
@@ -194,7 +194,7 @@ glossary term protected.
 The compliance lead needs multi-author boilerplate and AI-assisted draft clauses harmonized into
 uniform, clear procedural English so the pack passes internal quality gates without altering a
 single normative obligation, tolerance value, or regulatory cross-reference. If a sentence cannot
-be refined without touching a modal verb or a legal threshold, AESP must leave it untouched and flag
+be refined without touching a modal verb or a legal threshold, Ghost Pen must leave it untouched and flag
 it for manual legal drafting.
 
 ### 3. Provider Mix + Why

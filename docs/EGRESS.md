@@ -1,4 +1,4 @@
-# Egress rotation (per-IP caps)
+# Ghost Pen — Egress rotation (per-IP caps)
 
 The vendor caps **per account** *and* **per source address**. A real exhaustion looks like this:
 

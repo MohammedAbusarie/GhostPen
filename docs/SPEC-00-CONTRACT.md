@@ -203,7 +203,7 @@ Tables: `documents`, `passages`, `segments`, `jobs`, `batches`, `batch_items`, `
   for 24 h.
 - Every mutating endpoint accepts `If-Match: <revision>` on the aggregate it touches.
 - A `GET /v1/agent/tools` endpoint returns OpenAI/Anthropic/MCP-compatible tool definitions generated
-  **from the same Pydantic models** as the REST API, so an agent can call AESP as a tool with no
+  **from the same Pydantic models** as the REST API, so an agent can call Ghost Pen as a tool with no
   hand-written schema drift.
 
 ## 12. What "done" means for any module

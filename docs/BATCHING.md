@@ -1,6 +1,6 @@
-# AESP Batching, Framing & Reassembly Specification
+# Ghost Pen Batching, Framing & Reassembly Specification
 
-This document specifies the batching, wire framing, escaping, packing, oversized-unit splitting, reassembly verification, and PDF artifact mitigation mechanisms in AESP (`src/aesp/batch/` and `src/aesp/ingest/`). It is governed by binding invariants `CT-07` through `CT-11` in `docs/SPEC-00-CONTRACT.md`.
+This document specifies the batching, wire framing, escaping, packing, oversized-unit splitting, reassembly verification, and PDF artifact mitigation mechanisms in Ghost Pen (`src/aesp/batch/` and `src/aesp/ingest/`). It is governed by binding invariants `CT-07` through `CT-11` in `docs/SPEC-00-CONTRACT.md`.
 
 ---
 
@@ -301,7 +301,7 @@ When a continuous argument is split across passages or sub-batch parts (as in fi
    - `part_{n+1}.context_before` = **last sentence of `part_n`** (`split_sentences_local(prev_chunk)[-1]`).
    - `part_n.context_after` = **first sentence of `part_{n+1}`** (`split_sentences_local(next_chunk)[0]`).
 3. **Overlap-with-Dedup (`deduplicate_overlap` in `src/aesp/batch/reassembly.py`)**:
-   When a provider lacks separate out-of-band context fields (or echoes `context_before` / `context_after` into the refined output of split parts), AESP deduplicates the boundary on reassembly using the two-stage **Sentence & Word Suffix-Prefix Deduplication Algorithm** (`deduplicate_overlap(first, second)`):
+   When a provider lacks separate out-of-band context fields (or echoes `context_before` / `context_after` into the refined output of split parts), Ghost Pen deduplicates the boundary on reassembly using the two-stage **Sentence & Word Suffix-Prefix Deduplication Algorithm** (`deduplicate_overlap(first, second)`):
    - **Dedup Algorithm**:
      1. **Stage 1 (Exact Sentence Overlap)**: Split `first` into sentences $A = [a_0, \dots, a_{m-1}]$ and `second` into sentences $B = [b_0, \dots, b_{n-1}]$ via `split_sentences_local()`. If `a[-1].strip() == b[0].strip()`, drop $b_0$ from `second` and return `f"{first} {' '.join(b[1:])}".strip()`.
      2. **Stage 2 (Word Suffix-Prefix Overlap)**: Split `first` and `second` into whitespace word lists `a_words` and `b_words`. Search window $k$ downward from `max_k = min(len(a_words), len(b_words), 25)` down to `3` (minimum 3 words to avoid accidental single-word collisions). For the largest $k \in [3, 25]$ where `a_words[-k:] == b_words[:k]`, strip the $k$-word prefix from `b_words` and return `f"{first} {' '.join(b_words[k:])}".strip()`.
