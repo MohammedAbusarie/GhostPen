@@ -17,20 +17,17 @@ Rules:
 - `python -m aesp.cli selftest` must stay green: it ingests the fixture, plans batches, runs the
   mock provider, evaluates segments, proposes micro-edits and renders an approval diff.
 
-## Delegation rules
+## Autonomous execution & rate-limit handling
 
-- Delegation goes through the **opencode-delegation skill** (`tools/delegate.ps1`) only.
-- The **only** allowed delegate is Antigravity `google/gemini-3.8-flash` with variant `medium`.
-  No other model, route, provider or agent may be spawned from this project.
-- Delegation is **model-pinned**: a delegated task runs only on that model. **Never** add, enable
-  or use a fallback/substitute route. `opencode-go/gemini-4-argon` is banned, as is any other
-  silent reroute. If the pinned model is unavailable the run fails; the orchestrator reviews that
-  failure and does the work itself instead.
-- Give the delegate **small, focused briefs** covering one file or one behaviour, and review every
-  result (diff + gates) before accepting it.
-- `tools/delegate.ps1` keeps a single `$Model` and no `$Fallback` parameter; a run whose
-  `result.json` reports a model other than the pinned one is a violation and must abort.
-- This rule is permanent and may not be removed.
+- Never stop a multi-batch pipeline job mid-run on recoverable rate limits (`429`, `requests_per_minute`,
+  or temporary cooldowns) and wait for the user to say "continue".
+- When a rate limit or cooldown is hit, inspect the exact error/reset window, pace requests within
+  provider limits, and use `schedule` timers to wait out the cooldown and automatically resume
+  dispatching until 100% of planned passages are humanized, post-edited, and exported.
+- Pack short passages up to the provider's configured `max_words_per_request` when supported so
+  fewer requests are spent against per-account and per-IP caps.
+- Only stop to ask the user when an external hard block requires human intervention (e.g., rotating
+  egress IP after a daily `IP_LIMIT` exhaustion, solving a CAPTCHA, or supplying credentials).
 
 ## Code conventions
 

@@ -298,6 +298,8 @@ class Orchestrator:
             bbox_raw = json.loads(r[4])
             bbox = (float(bbox_raw[0]), float(bbox_raw[1]), float(bbox_raw[2]), float(bbox_raw[3]))
             hl = HighlightMeta.model_validate(json.loads(r[9]))
+            art_row = self.deps.db.one("SELECT metadata FROM provider_artifacts WHERE passage_id = ?", (pas_id,))
+            meta = json.loads(art_row[0]) if art_row and art_row[0] else {}
             passages.append(
                 Passage(
                     id=pas_id,
@@ -311,6 +313,7 @@ class Orchestrator:
                     context_after=r[8],
                     highlight=hl,
                     segments=segments,
+                    metadata=meta,
                 )
             )
         return passages
@@ -438,6 +441,8 @@ class Orchestrator:
         with self.deps.db.transaction():
             self.deps.db.execute("DELETE FROM batches WHERE job_id = ?", (job_id,))
             for batch in batches:
+                batch.provider_id = provider_id
+                batch.account_id = account_id
                 self.deps.db.execute(
                     """
                     INSERT INTO batches (id, job_id, provider_id, account_id, state, words, attempts, request_id, created_at)
@@ -446,8 +451,8 @@ class Orchestrator:
                     (
                         batch.id,
                         batch.job_id,
-                        batch.provider_id,
-                        batch.account_id,
+                        provider_id,
+                        account_id,
                         batch.state.value if hasattr(batch.state, "value") else str(batch.state),
                         batch.words,
                         batch.attempts,
@@ -518,10 +523,9 @@ class Orchestrator:
                     items_by_id[item.id] = RefineItem(
                         id=item.id,
                         text=pas.text if pas else "",
-                        order=item.order,
-                        passage_id=item.passage_id,
-                        segment_ids=item.segment_ids,
-                        words=item.words,
+                        context_before=pas.context_before if pas else None,
+                        context_after=pas.context_after if pas else None,
+                        segments=item.segment_ids,
                     )
 
         passages_dict = {p.id: p for p in self._load_passages_for_doc(self.deps.db.scalar("SELECT doc_id FROM jobs WHERE id = ?", (job_id,)))}
@@ -649,6 +653,19 @@ class Orchestrator:
                     "UPDATE passages SET refined_text = ? WHERE id = ?",
                     (refined_text, pas_id),
                 )
+                if getattr(item_res, "metadata", None):
+                    self.deps.db.execute(
+                        """
+                        INSERT INTO provider_artifacts (passage_id, job_id, provider_id, metadata, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(passage_id) DO UPDATE SET
+                            job_id = excluded.job_id,
+                            provider_id = excluded.provider_id,
+                            metadata = excluded.metadata,
+                            created_at = excluded.created_at
+                        """,
+                        (pas_id, job_id, batch.provider_id, json.dumps(item_res.metadata, ensure_ascii=False), _now_iso()),
+                    )
                 evaluated_count += 1
 
             self._emit(

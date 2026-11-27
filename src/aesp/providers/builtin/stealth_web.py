@@ -25,6 +25,7 @@ Failure modes
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping
 from typing import Any
 
@@ -203,18 +204,24 @@ class StealthWebProvider(BaseProvider):
 
         results: list[RefineItemResult] = []
         total_in = total_out = 0
+        latest_tries_remaining: int | None = credential.get("tries_remaining")
         async with self.context.http_client_factory() as client:
             for item in request.items:
                 result, usage = await self._humanize_item(client, headers, item)
                 results.append(result)
                 total_in += usage.words_in
                 total_out += usage.words_out
+                u_obj = result.metadata.get("humanize_usage") or result.metadata.get("scan_usage")
+                if isinstance(u_obj, Mapping):
+                    hum = u_obj.get("humanize")
+                    if isinstance(hum, Mapping) and isinstance(hum.get("limit"), int) and isinstance(hum.get("used"), int):
+                        latest_tries_remaining = max(0, hum["limit"] - hum["used"])
 
         self.bank.report_success(
             account.account_id,
             words_used=total_in,
             words_remaining=credential.get("words_remaining"),
-            tries_remaining=credential.get("tries_remaining"),
+            tries_remaining=latest_tries_remaining,
         )
         return RefineResponse(
             batch_id=request.batch_id,
@@ -232,14 +239,13 @@ class StealthWebProvider(BaseProvider):
     ) -> tuple[RefineItemResult, Usage]:
         body: dict[str, Any] = {
             "text": item.text,
-            "mode": str(self.request_fields.get("mode", "medium")),
-            "language": str(self.request_fields.get("language", "en")),
-            "version": str(self.request_fields.get("version", "2")),
+            "level": int(self.request_fields.get("level", 8)),
+            "model": str(self.request_fields.get("model", "ghost-5.2-mini")),
+            "num_alternatives": int(self.request_fields.get("num_alternatives", 3)),
+            "is_rehumanize": bool(self.request_fields.get("is_rehumanize", False)),
+            "fp": str(self.request_fields.get("fp") or uuid.uuid4().hex),
+            "requestId": str(uuid.uuid4()),
         }
-        if item.context_before:
-            body["context_before"] = item.context_before
-        if item.context_after:
-            body["context_after"] = item.context_after
         payload = self._payload(body)
         try:
             resp = await client.post(self._url("humanize"), json=payload, headers=dict(headers), timeout=self.timeout_s)
@@ -305,7 +311,13 @@ class StealthWebProvider(BaseProvider):
                 },
             )
 
-        refined_text, segment_results = self._shape(decoded, sentences, item)
+        refined_text, segment_results, metadata = self._shape_with_metadata(decoded, sentences, item)
+        if not segment_results and self.endpoints.get("scan") and refined_text.strip():
+            scan_segs, scan_meta = await self._scan_text(client, headers, refined_text, str(body["fp"]))
+            if scan_segs:
+                segment_results = scan_segs
+            metadata.update(scan_meta)
+
         usage = Usage(
             words_in=len(item.text.split()),
             words_out=len(refined_text.split()),
@@ -314,9 +326,98 @@ class StealthWebProvider(BaseProvider):
         if isinstance(usage_words, (int, float)):
             usage.units_billed = float(usage_words)
         return (
-            RefineItemResult(id=item.id, refined_text=refined_text, segments=segment_results),
+            RefineItemResult(id=item.id, refined_text=refined_text, segments=segment_results, metadata=metadata),
             usage,
         )
+
+    async def _scan_text(
+        self,
+        client: httpx.AsyncClient,
+        headers: Mapping[str, str],
+        text: str,
+        fp: str,
+    ) -> tuple[list[SegmentResult], dict[str, Any]]:
+        """Best-effort POST /api/scan on refined text to capture green/red AI scores."""
+        try:
+            payload = self._payload({"text": text, "fp": fp, "requestId": str(uuid.uuid4())})
+            resp = await client.post(self._url("scan"), json=payload, headers=dict(headers), timeout=self.timeout_s)
+            if resp.status_code != 200:
+                return [], {"scan_error": f"status={resp.status_code}", "scan_error_body": resp.text[:300]}
+            raw = resp.json()
+            decoded = self._decode(raw)
+            if not isinstance(decoded, Mapping):
+                return [], {"scan_error": "decoded scan payload is not an object"}
+            sentences = self._dig(decoded, self.sentences_path)
+            seg_results: list[SegmentResult] = []
+            sentence_scores: list[dict[str, Any]] = []
+            if isinstance(sentences, list):
+                score_field = str((self.config.get("response") or {}).get("sentence_score_field", "score"))
+                for row in sentences:
+                    if not isinstance(row, Mapping):
+                        continue
+                    s_text = str(row.get(self.sentence_text_field) or row.get("text") or "").strip()
+                    raw_score = row.get(score_field)
+                    score_val = float(raw_score) if isinstance(raw_score, (int, float)) else None
+                    status = self._classify(score_val)
+                    color = "green" if status == SegmentStatus.PASSED else ("red" if status == SegmentStatus.FLAGGED else "yellow")
+                    seg_id = str(row.get("id", len(seg_results)))
+                    seg_results.append(
+                        SegmentResult(
+                            id=seg_id,
+                            status=status,
+                            score=score_val,
+                            reasons=[f"provider_score={score_val}", f"color={color}"],
+                        )
+                    )
+                    sentence_scores.append({"id": seg_id, "sentence": s_text, "score": score_val, "status": status.value, "color": color})
+            return seg_results, {
+                "normal_score": decoded.get("normal_score"),
+                "sentence_scores": sentence_scores,
+                "scan_usage": decoded.get("usage"),
+                "scan_raw": dict(decoded),
+            }
+        except Exception as exc:
+            return [], {"scan_error": str(exc)[:300]}
+
+    def _shape_with_metadata(
+        self,
+        decoded: Mapping[str, Any],
+        sentences: Any,
+        item: RefineItem,
+    ) -> tuple[str, list[SegmentResult], dict[str, Any]]:
+        """Like _shape(), plus full raw payload, all sentence alternatives, ranks, and usage."""
+        refined, segs = self._shape(decoded, sentences, item)
+        metadata: dict[str, Any] = {
+            "humanize_raw": dict(decoded),
+            "humanize_usage": decoded.get("usage"),
+            "request_id": decoded.get("requestId"),
+            "request_status": decoded.get("requestStatus"),
+            "parent_request_id": decoded.get("parentRequestId"),
+        }
+        if isinstance(sentences, list) and sentences:
+            alternatives_field = str((self.config.get("response") or {}).get("alternatives_field", "alternatives"))
+            original_field = str((self.config.get("response") or {}).get("original_field", "original"))
+            alt_text_field = str((self.config.get("response") or {}).get("alternative_text_field", "sentence"))
+            alt_rows: list[dict[str, Any]] = []
+            for idx, row in enumerate(sentences):
+                if not isinstance(row, Mapping) or alternatives_field not in row:
+                    continue
+                alts = row.get(alternatives_field) or []
+                chosen = None
+                if isinstance(alts, list) and alts and isinstance(alts[0], Mapping):
+                    chosen = alts[0].get(alt_text_field) or alts[0].get("text")
+                alt_rows.append(
+                    {
+                        "index": idx,
+                        "id": row.get("id", idx),
+                        "original": row.get(original_field) or row.get("sentence"),
+                        "chosen": chosen,
+                        "alternatives": alts,
+                    }
+                )
+            if alt_rows:
+                metadata["alternatives"] = alt_rows
+        return refined, segs, metadata
 
     def _shape(
         self,

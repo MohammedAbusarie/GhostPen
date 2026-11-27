@@ -1,12 +1,12 @@
 /**
- * Account-bank recorder for a real Brave installation, attached over CDP.
+ * Account-bank recorder for real Brave, attached over CDP — multi-context.
  *
- * It does NOT launch a lookalike browser. It connects to the Brave instance you started with
- * --remote-debugging-port=9222, uses whichever tab is open, and snapshots the session each time you
- * log in with a different account.
+ * Each browser context (normal window + every incognito window) has its own cookie jar, so an
+ * account stays alive in its own window while you log in with the next one. The recorder polls
+ * *every* context, so nothing is lost and nothing gets revoked by a sign-out.
  *
  * Usage:
- *   node tools/brave_bank_recorder.mjs [--cdp http://127.0.0.1:9222] [--minutes 45]
+ *   node tools/brave_bank_recorder.mjs [--cdp http://127.0.0.1:9222] [--minutes 90]
  */
 import { chromium } from 'playwright';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const arg = (name, fallback = null) => {
 const OUT = resolve('.recon/accounts');
 mkdirSync(OUT, { recursive: true });
 const CDP = arg('cdp', 'http://127.0.0.1:9222');
-const minutes = Number(arg('minutes', '45'));
+const minutes = Number(arg('minutes', '90'));
 const HOST = 'https://stealthwriter.ai';
 const KEY = 'sw_r3sp0ns3_k3y_2024!xQ9';
 
@@ -41,18 +41,9 @@ function decodeEnvelope(payload) {
 const seen = new Map();
 console.log(`[bank] connecting to Brave at ${CDP} …`);
 const browser = await chromium.connectOverCDP(CDP);
-const context = browser.contexts()[0] || (await browser.newContext());
-const pages = context.pages();
-const page = pages[0] || (await context.newPage());
-console.log(`[bank] attached · ${pages.length} tab(s) · current url: ${page.url()}`);
+console.log(`[bank] attached · ${browser.contexts().length} context(s) visible`);
 
-// Make sure a usable tab exists (the user can navigate it freely afterwards).
-if (!page.url().includes('stealthwriter.ai')) {
-  await page.goto(`${HOST}/sign-in`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-}
-console.log('[bank] log in with each account, wait ~4 s, sign out, next account. Close the tab when done.');
-
-async function snapshot() {
+async function snapshotContext(context, index) {
   let cookies;
   try {
     cookies = await context.cookies(HOST);
@@ -99,6 +90,7 @@ async function snapshot() {
     scan_left: usage?.scan ? usage.scan.limit - usage.scan.used : null,
     scan_used: usage?.scan?.used ?? null,
     browser: 'brave-cdp',
+    context_index: index,
     captured_at: new Date().toISOString(),
   };
 
@@ -107,31 +99,33 @@ async function snapshot() {
   seen.set(email, record);
   const safe = email.replace(/[^a-z0-9._-]/gi, '_');
   writeFileSync(resolve(OUT, `${safe}.json`), JSON.stringify(record, null, 2));
-  appendFileSync(resolve(OUT, 'bank-index.jsonl'), JSON.stringify({ email, captured_at: record.captured_at }) + '\n');
+  appendFileSync(resolve(OUT, 'bank-index.jsonl'), JSON.stringify({ email, ctx: index, captured_at: record.captured_at }) + '\n');
   console.log(
-    `[bank] captured ${seen.size}: ${email} · plan=${record.plan} · humanize_left=${record.humanize_left} · scan_left=${record.scan_left}`,
+    `[bank] captured ${seen.size}: ${email} · plan=${record.plan} · humanize_left=${record.humanize_left} · scan_left=${record.scan_left} · ctx=${index}`,
   );
   return record;
 }
 
-let lastStatus = '';
 let finished = false;
+let lastStatus = '';
 const timer = setInterval(async () => {
   if (finished) return;
-  try {
-    const record = await snapshot();
-    const status = record ? `in:${record.email}` : 'out';
-    if (status !== lastStatus) {
-      console.log(`[bank] state → ${record ? record.email : 'signed out / no session'}`);
-      lastStatus = status;
+  const contexts = browser.contexts();
+  const emails = [];
+  for (let i = 0; i < contexts.length; i++) {
+    try {
+      const record = await snapshotContext(contexts[i], i);
+      if (record) emails.push(record.email);
+    } catch (err) {
+      console.error(`[bank] ctx ${i} poll error:`, String(err).slice(0, 120));
     }
-  } catch (err) {
-    console.error('[bank] poll error:', String(err).slice(0, 140));
   }
-}, 2000);
-
-browser.on('disconnected', () => finish('brave-closed'));
-setTimeout(() => finish('timeout'), minutes * 60 * 1000);
+  const status = emails.length ? emails.join(',') : 'none';
+  if (status !== lastStatus) {
+    console.log(`[bank] live sessions (${emails.length}): ${emails.join(', ') || 'none'}`);
+    lastStatus = status;
+  }
+}, 2500);
 
 function finish(why) {
   if (finished) return;
@@ -155,6 +149,9 @@ function finish(why) {
   }
   process.exit(0);
 }
+
+browser.on('disconnected', () => finish('brave-closed'));
+setTimeout(() => finish('timeout'), minutes * 60 * 1000);
 
 await new Promise((res) => {
   const t = setInterval(() => {

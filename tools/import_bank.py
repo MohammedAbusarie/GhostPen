@@ -32,7 +32,7 @@ from aesp.providers.wire_envelope import EnvelopeCodec  # noqa: E402
 from aesp.secrets.vault import SecretVault  # noqa: E402
 
 HOST = "https://stealthwriter.ai"
-BANK = ROOT / ".recon" / "accounts"
+BANK_ROOTS = [ROOT / ".recon" / "accounts", ROOT / ".recon" / "browser-runner" / ".recon" / "accounts"]
 DB_PATH = ROOT / "data" / "aesp.db"
 
 
@@ -66,9 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", default=str(DB_PATH))
     args = parser.parse_args(argv)
 
-    files = [p for p in BANK.glob("*.json") if p.name != "bank-summary.json"]
+    files = [p for root in BANK_ROOTS if root.exists() for p in root.glob("*.json") if p.name != "bank-summary.json"]
     if not files:
-        print(f"no recorded accounts in {BANK} — run tools/account_bank_recorder.mjs first")
+        print("no recorded accounts — run tools/brave_bank_recorder.mjs first")
         return 2
 
     db = Database.open(args.db)
@@ -96,12 +96,21 @@ def main(argv: list[str] | None = None) -> int:
     imported = 0
     for path in sorted(files):
         record = json.loads(path.read_text(encoding="utf-8"))
+        if not (record.get("cookie_name") and record.get("cookie_value")):
+            print(f"  SKIP {path.name}: no session cookie recorded")
+            continue
         session, usage = verify(record)
         if not session:
             print(f"  SKIP {record['email']}: session no longer valid")
             continue
         email = session["user"]["email"]
-        account_id = new_id("account")
+        # One row per identity: re-imports refresh the credential and the quota instead of
+        # piling up duplicate accounts for the same address.
+        existing = db.query(
+            "SELECT id FROM accounts WHERE label = ? AND provider_id = ?",
+            (email, args.provider),
+        )
+        account_id = existing[0]["id"] if existing else new_id("account")
         credential_id = vault.put(
             args.provider,
             email,
@@ -117,21 +126,27 @@ def main(argv: list[str] | None = None) -> int:
             "humanize_limit": ((usage or {}).get("humanize") or {}).get("limit"),
             "scan_limit": ((usage or {}).get("scan") or {}).get("limit"),
         }
-        db.execute(
-            "INSERT INTO accounts(id, provider_id, label, credential_id, plan, enabled, limits, created_at, notes)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (
-                account_id,
-                args.provider,
-                email,
-                credential_id,
-                str(limits["plan"] or "unknown"),
-                1,
-                json.dumps(limits),
-                _now(),
-                f"imported from {path.name}",
-            ),
-        )
+        if existing:
+            db.execute(
+                "UPDATE accounts SET credential_id = ?, plan = ?, limits = ? WHERE id = ?",
+                (credential_id, str(limits["plan"] or "unknown"), json.dumps(limits), account_id),
+            )
+        else:
+            db.execute(
+                "INSERT INTO accounts(id, provider_id, label, credential_id, plan, enabled, limits, created_at, notes)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (
+                    account_id,
+                    args.provider,
+                    email,
+                    credential_id,
+                    str(limits["plan"] or "unknown"),
+                    1,
+                    json.dumps(limits),
+                    _now(),
+                    f"imported from {path.name}",
+                ),
+            )
         humanize_left = ((usage or {}).get("humanize") or {}).get("limit", 0) - ((usage or {}).get("humanize") or {}).get("used", 0)
         scan_left = ((usage or {}).get("scan") or {}).get("limit", 0) - ((usage or {}).get("scan") or {}).get("used", 0)
         db.execute(
@@ -151,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         imported += 1
         print(
             f"  OK   {email}: plan={limits['plan']} humanize_left={humanize_left} scan_left={scan_left} "
-            f"→ account {account_id}"
+            f"-> account {account_id}"
         )
 
     print(f"\nimported {imported} account(s) into {args.db}")

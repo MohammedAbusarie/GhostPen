@@ -8,4 +8,13 @@ tools/dbg_*.py
 .out/
 .recon/
 data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.env
+*.key
 plugins/*/node_modules/
+
+# local JS tooling junction (tools/*.mjs)
+/node_modules/

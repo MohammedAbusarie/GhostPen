@@ -321,6 +321,14 @@ CREATE TABLE IF NOT EXISTS mailbox_reservations (
   expires_at TEXT,
   messages_seen INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS provider_artifacts (
+  passage_id TEXT PRIMARY KEY REFERENCES passages(id) ON DELETE CASCADE,
+  job_id TEXT,
+  provider_id TEXT NOT NULL,
+  metadata TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
 """
 
 

@@ -110,6 +110,7 @@ class Passage(StrictModel):
     context_after: str = ""
     highlight: HighlightMeta = Field(default_factory=HighlightMeta)
     segments: list[Segment] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
     @property
     def flagged(self) -> bool:
@@ -282,6 +283,7 @@ class RefineItemResult(StrictModel):
     refined_text: str
     segments: list[SegmentResult] = Field(default_factory=list)
     raw_span: tuple[int, int] | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class Usage(StrictModel):

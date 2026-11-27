@@ -55,6 +55,8 @@ class PipelineDeps:
         adapter_context = AdapterContext(
             credential_resolver=vault.get,
             clock=ctx.clock,
+            db=ctx.db,
+            vault=vault,
         )
         registry = ProviderRegistry(db=ctx.db, config=ctx.config, adapter_context=adapter_context)
         deps = cls(
