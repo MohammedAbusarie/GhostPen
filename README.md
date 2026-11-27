@@ -1,4 +1,4 @@
-# AESP — Automated Editorial & Style-Refinement Pipeline
+# GhostPen (AESP — Automated Editorial & Style-Refinement Pipeline)
 
 AESP ingests **highlighted passages** from report PDFs (e.g. AI-writing / similarity reports),
 batches them within a provider's official quotas, refines wording through **any** pluggable
@@ -60,3 +60,9 @@ page/chunk crawling, headless browser capture with HAR, route-existence probes, 
 Turnstile diagnostics, and `live_humanize_capture.mjs` (turn a real session cookie into a frozen
 request/response fixture). The measured finding is in §6: the service's Turnstile key silently
 refuses automated clients, so identity creation is the one human step.
+
+## Privacy & local account bank
+
+Local account banks, encrypted credentials, session cookies, and SQLite databases live under
+`data/` and `.recon/` and are excluded via `.gitignore` (alongside `*.db*`, `*.sqlite*`, `.env`,
+and `*.key`). Nothing in `data/` or `.recon/` is committed or pushed to GitHub.
